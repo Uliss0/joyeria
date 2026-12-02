@@ -6,6 +6,8 @@ import Link from "next/link";
 import { ArrowLeft, CalendarDays, CreditCard, Package, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { OrderTracking } from "@/shared/components/OrderTracking";
+import { OrderInsurance } from "@/shared/components/OrderInsurance";
 import { formatCurrency, getOrderStatusColor, getOrderStatusLabel, getPaymentMethodLabel } from "@/lib/orders";
 
 type OrderDetails = {
@@ -17,10 +19,15 @@ type OrderDetails = {
   shipping: number;
   paymentMethod: string | null;
   trackingNumber: string | null;
+  shippingWorkflow?: string | null;
+  trackingSnapshot?: unknown;
+  trackingCheckedAt?: string | null;
+  shippingSnapshot?: unknown;
   shippedAt: string | null;
   deliveredAt: string | null;
   createdAt: string;
   shippingAddress: {
+    recipientName?: string;
     firstName: string;
     lastName: string;
     address1: string;
@@ -49,6 +56,7 @@ export default function OrderDetailsPage() {
   const [order, setOrder] = useState<OrderDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const confirmed = Boolean(order && ["CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED"].includes(order.status));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,6 +68,7 @@ export default function OrderDetailsPage() {
       try {
         const response = await fetch(`/api/orders/${params.orderId}`, {
           credentials: "include",
+          cache: "no-store",
           signal: controller.signal,
         });
         const payload = await response.json().catch(() => null);
@@ -73,7 +82,7 @@ export default function OrderDetailsPage() {
         if (err?.name === "AbortError") return;
         setError(err?.message || "No se pudo cargar el pedido.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
@@ -133,6 +142,11 @@ export default function OrderDetailsPage() {
               </div>
             </div>
 
+            <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 text-gray-900">
+              <OrderTracking key={`${order.id}:${order.trackingNumber}`} orderId={order.id} trackingNumber={order.trackingNumber} workflow={order.shippingWorkflow} initialTracking={order.trackingSnapshot} initialCheckedAt={order.trackingCheckedAt} onUpdated={({ orderStatus, deliveredAt }) => { if (orderStatus && orderStatus !== order.status) setOrder(current => current ? { ...current, status: orderStatus, deliveredAt: deliveredAt ?? current.deliveredAt } : current); }} />
+              <div className="mt-3"><OrderInsurance snapshot={order.shippingSnapshot} /></div>
+            </div>
+
             <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
               <div className="mb-3 flex items-center gap-2 text-sm font-medium text-gray-900">
                 <Truck className="h-4 w-4 text-gray-500" />
@@ -140,7 +154,7 @@ export default function OrderDetailsPage() {
               </div>
               <div className="space-y-1 text-sm text-gray-600">
                 <p>
-                  {order.shippingAddress.firstName} {order.shippingAddress.lastName}
+                  {order.shippingAddress.recipientName || `${order.shippingAddress.firstName} ${order.shippingAddress.lastName}`}
                 </p>
                 <p>{order.shippingAddress.address1}</p>
                 {order.shippingAddress.address2 && <p>{order.shippingAddress.address2}</p>}
@@ -185,8 +199,8 @@ export default function OrderDetailsPage() {
             <div className="space-y-3 rounded-2xl border border-gray-100 bg-gray-50 p-4 text-sm text-gray-600">
               <div className="flex items-center justify-between">
                 <span>Confirmado</span>
-                <span className={order.status !== "PENDING" ? "font-medium text-green-700" : ""}>
-                  {order.status === "PENDING" ? "Pendiente" : "Listo"}
+                <span className={confirmed ? "font-medium text-green-700" : ""}>
+                  {confirmed ? "Listo" : order.status === "CANCELLED" || order.status === "REFUNDED" ? "No aplica" : "Pendiente"}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -203,6 +217,11 @@ export default function OrderDetailsPage() {
               </div>
             </div>
 
+            {order.paymentMethod === "MODO" && order.status === "PENDING" && (
+              <Button asChild className="w-full bg-gold-600 hover:bg-gold-700">
+                <Link href={`/checkout/success?orderId=${encodeURIComponent(order.id)}`}>Consultar pago con MODO</Link>
+              </Button>
+            )}
             <Button asChild className="w-full bg-gold-600 hover:bg-gold-700">
               <Link href="/coleccion">Seguir comprando</Link>
             </Button>

@@ -13,8 +13,6 @@ mail con dominio
 tas.
 revisar flujo de compra completo
 
-agregar clover
-
 
 
 #### 1. Configurar el ID real de Google Analytics 4                                                                           

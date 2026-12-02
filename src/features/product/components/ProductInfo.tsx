@@ -1,7 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Heart, Minus, Plus, ShoppingCart, Truck, Shield, RotateCcw } from "lucide-react";
+import {
+  Heart,
+  Minus,
+  Plus,
+  ShoppingCart,
+  Truck,
+  Shield,
+  RotateCcw,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/shared/components/IconButton";
@@ -9,6 +17,7 @@ import { useCartAddItem, useCartOpenCart } from "@/shared/store/cartStore";
 import { cn } from "@/lib/utils";
 import { useSession } from "next-auth/react";
 import Image from "next/image";
+import Link from "next/link";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import {
@@ -57,7 +66,11 @@ interface ProductInfoProps {
   }>;
   images?: ProductImage[];
   category?: ProductCategory;
-  onAddToCart: (productId: string, quantity: number, selectedVariants: Record<string, string>) => void;
+  onAddToCart: (
+    productId: string,
+    quantity: number,
+    selectedVariants: Record<string, string>,
+  ) => void;
   className?: string;
 }
 
@@ -80,10 +93,12 @@ export function ProductInfo({
   images,
   category,
   onAddToCart,
-  className
+  className,
 }: ProductInfoProps) {
   const [quantity, setQuantity] = useState(1);
-  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
+  const [selectedVariants, setSelectedVariants] = useState<
+    Record<string, string>
+  >({});
   const [isRingTableOpen, setIsRingTableOpen] = useState(false);
   const addItem = useCartAddItem();
   const openCart = useCartOpenCart();
@@ -108,18 +123,21 @@ export function ProductInfo({
   }, [category]);
 
   // Group variants by name
-  const variantGroups = variants.reduce((acc, variant) => {
-    if (!acc[variant.name]) {
-      acc[variant.name] = [];
-    }
-    acc[variant.name].push(variant);
-    return acc;
-  }, {} as Record<string, ProductVariant[]>);
+  const variantGroups = variants.reduce(
+    (acc, variant) => {
+      if (!acc[variant.name]) {
+        acc[variant.name] = [];
+      }
+      acc[variant.name].push(variant);
+      return acc;
+    },
+    {} as Record<string, ProductVariant[]>,
+  );
 
   const handleVariantChange = (variantName: string, variantValue: string) => {
-    setSelectedVariants(prev => ({
+    setSelectedVariants((prev) => ({
       ...prev,
-      [variantName]: variantValue
+      [variantName]: variantValue,
     }));
   };
 
@@ -132,10 +150,12 @@ export function ProductInfo({
   const handleAddToCart = () => {
     // Check if all required variants are selected
     const requiredVariants = Object.keys(variantGroups);
-    const missingVariants = requiredVariants.filter(variantName => !selectedVariants[variantName]);
+    const missingVariants = requiredVariants.filter(
+      (variantName) => !selectedVariants[variantName],
+    );
 
     if (missingVariants.length > 0) {
-      alert(`Por favor selecciona: ${missingVariants.join(', ')}`);
+      alert(`Por favor selecciona: ${missingVariants.join(", ")}`);
       return;
     }
 
@@ -173,10 +193,16 @@ export function ProductInfo({
       <div className="space-y-4">
         {/* Badges */}
         <div className="flex items-center space-x-2">
-          {isNew && <Badge className="bg-green-600 hover:bg-green-700">Nuevo</Badge>}
-          {isFeatured && <Badge className="bg-primary hover:bg-primary/90">Destacado</Badge>}
+          {isNew && (
+            <Badge className="bg-green-600 hover:bg-green-700">Nuevo</Badge>
+          )}
+          {isFeatured && (
+            <Badge className="bg-primary hover:bg-primary/90">Destacado</Badge>
+          )}
           {discountPercentage > 0 && (
-            <Badge className="bg-red-600 hover:bg-red-700">-{discountPercentage}%</Badge>
+            <Badge className="bg-red-600 hover:bg-red-700">
+              -{discountPercentage}%
+            </Badge>
           )}
           {hasLimitedStock && (
             <Badge variant="secondary" className="text-orange-600">
@@ -205,7 +231,11 @@ export function ProductInfo({
                 className="product-tag-badge text-xs px-2.5 py-1 font-sans rounded-md bg-gold-500/15 text-gold-800 dark:text-gold-300 border border-gold-500/30 font-medium tracking-tight"
                 style={
                   tag.color && tag.color !== "#000" && tag.color !== "#000000"
-                    ? { backgroundColor: `${tag.color}20`, borderColor: `${tag.color}40`, color: tag.color }
+                    ? {
+                        backgroundColor: `${tag.color}20`,
+                        borderColor: `${tag.color}40`,
+                        color: tag.color,
+                      }
                     : undefined
                 }
               >
@@ -218,44 +248,44 @@ export function ProductInfo({
         {/* Price */}
         <div className="flex items-center space-x-3">
           <span className="text-3xl font-semibold text-foreground">
-            ${price.toLocaleString('es-AR')}
+            ${price.toLocaleString("es-AR")}
           </span>
           {compareAtPrice && (
             <span className="text-xl text-muted-foreground/75 line-through">
-              ${compareAtPrice.toLocaleString('es-AR')}
+              ${compareAtPrice.toLocaleString("es-AR")}
             </span>
           )}
         </div>
 
-      {/* Short Description */}
-      {shortDescription && (
-        <p className="text-lg text-muted-foreground leading-relaxed">
-          {shortDescription}
-        </p>
-      )}
+        {/* Short Description */}
+        {shortDescription && (
+          <p className="text-lg text-muted-foreground leading-relaxed">
+            {shortDescription}
+          </p>
+        )}
 
-      {isRingProduct && (
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setIsRingTableOpen(true)}
-            className="group relative w-24 h-24 rounded-lg border border-border overflow-hidden hover:border-primary transition-colors"
-            aria-label="Abrir tabla de talles de anillos"
-          >
-            <Image
-              src="/ring-table.webp"
-              alt="Tabla de talles de anillos"
-              fill
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-              sizes="96px"
-            />
-          </button>
-          <div className="text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">Guia de talles</p>
-            <p>Click para ver en grande</p>
+        {isRingProduct && (
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsRingTableOpen(true)}
+              className="group relative w-24 h-24 rounded-lg border border-border overflow-hidden hover:border-primary transition-colors"
+              aria-label="Abrir tabla de talles de anillos"
+            >
+              <Image
+                src="/ring-table.webp"
+                alt="Tabla de talles de anillos"
+                fill
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
+                sizes="96px"
+              />
+            </button>
+            <div className="text-sm text-muted-foreground">
+              <p className="font-medium text-foreground">Guia de talles</p>
+              <p>Click para ver en grande</p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
       </div>
 
       {/* Variants */}
@@ -271,7 +301,7 @@ export function ProductInfo({
                   "px-4 py-2 border rounded-lg text-sm font-medium transition-colors",
                   selectedVariants[variantName] === variant.value
                     ? "border-primary bg-primary/10 text-primary"
-                    : "border-border hover:border-primary/50 text-foreground"
+                    : "border-border hover:border-primary/50 text-foreground",
                 )}
                 disabled={variant.stock === 0}
               >
@@ -320,7 +350,7 @@ export function ProductInfo({
             onClick={handleAddToCart}
             disabled={isOutOfStock}
             className="flex-1 py-3 transition-colors cursor-pointer text-white font-medium"
-            style={{ backgroundColor: isOutOfStock ? undefined : '#c19659' }}
+            style={{ backgroundColor: isOutOfStock ? undefined : "#c19659" }}
             size="lg"
           >
             <ShoppingCart className="w-5 h-5 mr-2" />
@@ -351,9 +381,11 @@ export function ProductInfo({
 
               if (isWishlisted) {
                 removeFavorite(id);
-                fetch(`/api/favorites/${id}`, { method: "DELETE" }).catch(() => {
-                  addFavorite(favoritePayload);
-                });
+                fetch(`/api/favorites/${id}`, { method: "DELETE" }).catch(
+                  () => {
+                    addFavorite(favoritePayload);
+                  },
+                );
               } else {
                 addFavorite(favoritePayload);
                 fetch("/api/favorites", {
@@ -367,7 +399,8 @@ export function ProductInfo({
             }}
             className={cn(
               "border border-border hover:border-primary/50 text-foreground transition-all",
-              isWishlisted && "text-red-500 border-red-200 bg-red-500/5 hover:border-red-300"
+              isWishlisted &&
+                "text-red-500 border-red-200 bg-red-500/5 hover:border-red-300",
             )}
             aria-label="Agregar a favoritos"
           />
@@ -399,7 +432,9 @@ export function ProductInfo({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="flex items-center space-x-3 text-sm text-muted-foreground">
             <Truck className="w-5 h-5 text-green-600 flex-shrink-0" />
-            <span>Envío gratuito en compras mayores a $50.000</span>
+            <Link href="/envios" className="underline underline-offset-4">
+              Consultá costos y promociones de envío
+            </Link>
           </div>
           <div className="flex items-center space-x-3 text-sm text-muted-foreground">
             <Shield className="w-5 h-5 text-blue-600 flex-shrink-0" />

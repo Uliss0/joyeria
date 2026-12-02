@@ -6,22 +6,21 @@ export interface ShippingInfo {
   lastName: string;
   address1: string;
   address2: string;
+  streetName?: string;
+  streetNumber?: string;
+  floor?: string;
+  apartment?: string;
   city: string;
   state: string;
   zipCode: string;
   phone: string;
   saveAddress: boolean;
   shippingMethod: "standard" | "express";
+  insuranceSelected?: boolean;
 }
 
 export interface PaymentInfo {
   paymentMethod: PaymentMethodValue;
-  cardType?: "credit" | "debit";
-  cardNumber?: string;
-  expiryMonth?: string;
-  expiryYear?: string;
-  cvv?: string;
-  cardholderName?: string;
 }
 
 export interface CheckoutItem {
@@ -42,6 +41,13 @@ export interface CheckoutOrderResponse {
   status: string;
   total: number;
   paymentMethod: string | null;
+  modoPayment?: {
+    status: string;
+    installments: number | null;
+    paidAmount?: number | null;
+  };
+  contactEmail?: string | null;
+  shippingMethod?: "standard" | "express" | null;
   trackingNumber: string | null;
   createdAt: string;
   shippingAddress: {

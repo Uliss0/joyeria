@@ -1,4 +1,9 @@
 import Checkout from "@/features/checkout/Checkout";
+import { getServerSession } from "next-auth";
+import { redirect } from "next/navigation";
+import { authOptions } from "@/lib/auth/config";
+import { getShippingSettings } from "@/lib/shipping/settings";
+import { getEnabledModoConfig } from "@/lib/payments/modo-client";
 
 export const metadata = {
   title: "Checkout | MOKSHA - Joyería Premium",
@@ -9,6 +14,15 @@ export const metadata = {
   },
 };
 
-export default function CheckoutPage() {
-  return <Checkout />;
+export default async function CheckoutPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) redirect("/auth/signin?callbackUrl=%2Fcheckout");
+  const shipping = await getShippingSettings();
+  return (
+    <Checkout
+      customerId={session.user.id}
+      shippingWorkflow={shipping.workflow}
+      modoEnabled={Boolean(getEnabledModoConfig())}
+    />
+  );
 }

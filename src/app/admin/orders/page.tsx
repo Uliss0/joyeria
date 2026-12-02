@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { CalendarRange, Clock3, Filter, RefreshCw, Truck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,8 +24,14 @@ import {
   ORDER_STATUS_OPTIONS,
 } from "@/lib/orders";
 import type { PresetRange } from "@/lib/admin-date-range";
+import { OrderTracking } from "@/shared/components/OrderTracking";
+import { OrderInsurance } from "@/shared/components/OrderInsurance";
+import { readOrderInsurance } from "@/lib/shipping/insurance-view";
+import { BulkShippingPanel } from "@/features/admin/shipping/BulkShippingPanel";
+import { MiCorreoImportPanel } from "@/features/admin/shipping/MiCorreoImportPanel";
 
 type AdminOrdersResponse = {
+  emailConfiguration: { enabled: boolean; configured: boolean; ready: boolean; provider?: string };
   appliedFilters: {
     preset: PresetRange;
     status: string | null;
@@ -44,7 +51,21 @@ type AdminOrdersResponse = {
     orderNumber: string;
     status: string;
     total: number;
+    shipping: number;
+    shippingMethod: string | null;
+    shippingWorkflow?: string | null;
+    shippingImport?: { id: string; status: string; extOrderId: string; externalShippingId?: string | null; trackingNumber?: string | null; lastError?: string | null; attempts: number; importedAt?: string | null } | null;
+    contactEmail: string;
+    shippingSnapshot: unknown;
+    shippingExportedAt?: string | null;
+    shippingPreparation?: unknown;
+    trackingSnapshot: unknown;
+    trackingCheckedAt: string | null;
+    trackingAttemptedAt?: string | null;
+    trackingLastError?: string | null;
+    notifications: Array<{ id: string; type: string; status: string; attempts: number; lastError: string | null; sentAt: string | null }>;
     paymentMethod: string | null;
+    modoPayment?: { status: string; environment: string; installments: number | null; transactionId: string | null } | null;
     trackingNumber: string | null;
     shippedAt: string | null;
     deliveredAt: string | null;
@@ -54,8 +75,11 @@ type AdminOrdersResponse = {
       email: string;
     };
     shippingAddress: {
+      recipientName?: string;
       firstName: string;
       lastName: string;
+      address1: string;
+      address2: string | null;
       city: string;
       state: string;
       zipCode: string;
@@ -72,6 +96,8 @@ type FilterState = {
   to: string;
   status: "ALL" | (typeof ORDER_STATUS_OPTIONS)[number];
 };
+
+type OrderDraft = { status: string; trackingNumber: string; insuranceConfirmed: boolean; insuranceReference: string };
 
 const presetOptions: Array<{ value: Exclude<PresetRange, "custom">; label: string }> = [
   { value: "7d", label: "Ultimos 7 dias" },
@@ -92,6 +118,18 @@ const statusLabels: Record<"ALL" | (typeof ORDER_STATUS_OPTIONS)[number], string
   CANCELLED: "Cancelado",
   REFUNDED: "Reembolsado",
 };
+
+function ShippingSnapshotDetails({ value }: { value: unknown }) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const snapshot = value as Record<string, unknown>;
+  return <div className="mt-3 border-t border-white/10 pt-3 text-xs leading-5 text-stone-400">
+    {typeof snapshot.label === "string" && <p>{snapshot.label} · {snapshot.source === "correo" ? "Cotizado por Correo Argentino" : "Tarifa de la tienda"}</p>}
+    {typeof snapshot.estimatedDelivery === "string" && <p>{snapshot.estimatedDelivery}</p>}
+    {snapshot.freeShipping === true && typeof snapshot.freeShippingThreshold === "number" && <p>Promoción aplicada desde {formatCurrency(snapshot.freeShippingThreshold)} en productos.</p>}
+    {typeof snapshot.originalCost === "number" && snapshot.freeShipping === true && <p>Tarifa antes de la promoción: {formatCurrency(snapshot.originalCost)}</p>}
+    <OrderInsurance snapshot={value} />
+  </div>;
+}
 
 const dateFormatter = new Intl.DateTimeFormat("es-AR", {
   day: "2-digit",
@@ -161,7 +199,8 @@ export default function AdminOrdersPage() {
   const [data, setData] = useState<AdminOrdersResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, { status: string; trackingNumber: string }>>({});
+  const [notice, setNotice] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, OrderDraft>>({});
   const [savingOrderId, setSavingOrderId] = useState<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [orderDialogOpen, setOrderDialogOpen] = useState(false);
@@ -202,6 +241,8 @@ export default function AdminOrdersPage() {
             {
               status: order.status,
               trackingNumber: order.trackingNumber || "",
+              insuranceConfirmed: readOrderInsurance(order.shippingSnapshot)?.status === "CONFIRMED" && readOrderInsurance(order.shippingSnapshot)?.trackingNumber === order.trackingNumber,
+              insuranceReference: readOrderInsurance(order.shippingSnapshot)?.reference || "",
             },
           ])
         )
@@ -234,13 +275,17 @@ export default function AdminOrdersPage() {
   const trackedOrders = (data?.orders ?? []).filter((order) => Boolean(order.trackingNumber)).length;
   const activeFiltersLabel = data ? buildFiltersLabel(data.appliedFilters) : "Aplica un rango para empezar a trabajar.";
   const selectedOrder = data?.orders.find((order) => order.id === selectedOrderId) ?? null;
+  const selectedInsurance = readOrderInsurance(selectedOrder?.shippingSnapshot);
 
-  const updateDraft = (orderId: string, field: "status" | "trackingNumber", value: string) => {
+  const updateDraft = <K extends keyof OrderDraft>(orderId: string, field: K, value: OrderDraft[K]) => {
     setDrafts((prev) => ({
       ...prev,
       [orderId]: {
         status: prev[orderId]?.status ?? "",
         trackingNumber: prev[orderId]?.trackingNumber ?? "",
+        insuranceConfirmed: prev[orderId]?.insuranceConfirmed ?? false,
+        insuranceReference: prev[orderId]?.insuranceReference ?? "",
+        ...(field === "trackingNumber" && value !== prev[orderId]?.trackingNumber ? { insuranceConfirmed: false, insuranceReference: "" } : {}),
         [field]: value,
       },
     }));
@@ -251,6 +296,7 @@ export default function AdminOrdersPage() {
     if (!draft?.status) return;
 
     setSavingOrderId(orderId);
+    setNotice(null);
 
     void (async () => {
       try {
@@ -261,6 +307,8 @@ export default function AdminOrdersPage() {
           body: JSON.stringify({
             status: draft.status,
             trackingNumber: draft.trackingNumber,
+            insuranceConfirmed: draft.insuranceConfirmed,
+            insuranceReference: draft.insuranceReference,
           }),
         });
 
@@ -271,6 +319,7 @@ export default function AdminOrdersPage() {
         }
 
         await loadOrders(appliedFilters);
+        setNotice(typeof payload?.warning === "string" ? payload.warning : payload?.email?.failed ? "Pedido guardado. Hay correos pendientes de revisión o reintento." : !payload?.email?.ready ? "Pedido guardado. Los mails todavía no están habilitados." : "Pedido actualizado.");
       } catch (err: any) {
         setError(err?.message || "No se pudo actualizar el pedido.");
       } finally {
@@ -278,6 +327,19 @@ export default function AdminOrdersPage() {
       }
     })();
   };
+
+  async function retryNotifications(orderId: string) {
+    setSavingOrderId(orderId);
+    setError(null);
+    try {
+      const response = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}/notifications`, { method: "POST" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.message || "No se pudieron reintentar los correos.");
+      await loadOrders(appliedFilters);
+      setNotice(payload.message);
+    } catch (error) { setError(error instanceof Error ? error.message : "No se pudieron reintentar los correos."); }
+    finally { setSavingOrderId(null); }
+  }
 
   const applyPreset = (preset: Exclude<PresetRange, "custom">) => {
     setSelectedPreset(preset);
@@ -367,6 +429,7 @@ export default function AdminOrdersPage() {
                 <p className="max-w-2xl text-xs uppercase tracking-[0.24em] text-stone-400">
                   {buildPeriodCaption(appliedFilters)}
                 </p>
+                <Link href="/admin/shipping" className="inline-flex text-sm text-[#f0e6d1] underline underline-offset-4">Configurar tarifas, promociones y Correo Argentino</Link>
               </div>
             </div>
 
@@ -509,6 +572,9 @@ export default function AdminOrdersPage() {
           </Card>
         </section>
 
+        <MiCorreoImportPanel orders={data?.orders ?? []} onUpdated={() => loadOrders(appliedFilters)} />
+        <BulkShippingPanel orders={data?.orders ?? []} onUpdated={() => loadOrders(appliedFilters)} />
+
         <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-stone-300">
           Tracking activo en <span className="font-semibold text-white">{loading ? "..." : trackedOrders}</span> pedidos de la vista actual.
         </div>
@@ -528,6 +594,7 @@ export default function AdminOrdersPage() {
         </section>
 
         {error && <div className="rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">{error}</div>}
+        {notice && <div role="status" className="rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">{notice}</div>}
 
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs uppercase tracking-[0.24em] text-stone-400">
           <span>Mostrando hasta 100 pedidos</span>
@@ -627,6 +694,7 @@ export default function AdminOrdersPage() {
                         <p className="text-xs uppercase tracking-[0.24em] text-stone-400">Cliente</p>
                         <p className="mt-2 font-medium text-white">{selectedOrder.customer.name || "Sin nombre"}</p>
                         <p className="text-sm text-stone-300">{selectedOrder.customer.email}</p>
+                        {selectedOrder.contactEmail !== selectedOrder.customer.email && <p className="mt-1 text-sm text-stone-300">Contacto del pedido: {selectedOrder.contactEmail}</p>}
                       </div>
                       <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
                         <p className="text-xs uppercase tracking-[0.24em] text-stone-400">Destino</p>
@@ -634,8 +702,10 @@ export default function AdminOrdersPage() {
                           {selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.state}
                         </p>
                         <p className="text-sm text-stone-300">
-                          {selectedOrder.shippingAddress.firstName} {selectedOrder.shippingAddress.lastName}
+                          {selectedOrder.shippingAddress.recipientName || `${selectedOrder.shippingAddress.firstName} ${selectedOrder.shippingAddress.lastName}`}
                         </p>
+                        <p className="mt-1 text-sm text-stone-300">{selectedOrder.shippingAddress.address1}{selectedOrder.shippingAddress.address2 ? `, ${selectedOrder.shippingAddress.address2}` : ""}</p>
+                        <p className="text-sm text-stone-300">CP {selectedOrder.shippingAddress.zipCode} · {selectedOrder.shippingAddress.phone || "Sin teléfono"}</p>
                       </div>
                     </div>
 
@@ -646,27 +716,33 @@ export default function AdminOrdersPage() {
                       </p>
                     </div>
 
+                    {selectedOrder.modoPayment && (
+                      <p className="text-sm text-stone-300">
+                        MODO{selectedOrder.modoPayment.environment === "preprod" ? " (prueba)" : ""} · {({
+                          ACCEPTED: "Pago confirmado",
+                          REJECTED: "Pago rechazado",
+                          EXPIRED: "Pago vencido",
+                          REVIEW: "Pago en revisión",
+                        } as Record<string, string>)[selectedOrder.modoPayment.status] ?? "Pago pendiente"}
+                        {selectedOrder.modoPayment.installments ? ` · Cuotas: ${selectedOrder.modoPayment.installments}` : ""}
+                        {selectedOrder.modoPayment.transactionId ? ` · Operación: ${selectedOrder.modoPayment.transactionId}` : ""}
+                      </p>
+                    )}
                     {selectedOrder.trackingNumber ? (
                       <div className="rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4">
-                        <div className="flex items-center gap-2 text-white">
-                          <Truck className="h-4 w-4 text-[#d4b27d]" />
-                          <p className="font-medium">Tracking {selectedOrder.trackingNumber}</p>
-                        </div>
-                        <p className="mt-2 text-sm text-stone-300">
-                          {selectedOrder.status === "SHIPPED" || selectedOrder.status === "DELIVERED"
-                            ? "Listo para seguimiento oficial."
-                            : "Guardado, pero todavia no figura como despachado."}
-                        </p>
-                        <a
-                          href="https://www.correoargentino.com.ar/seguimiento-de-envios"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-3 inline-flex items-center text-sm font-medium text-[#f0e6d1] underline-offset-4 hover:underline"
-                        >
-                          Abrir seguimiento oficial
-                        </a>
+                        <OrderTracking key={`${selectedOrder.id}:${selectedOrder.trackingNumber}`} orderId={selectedOrder.id} trackingNumber={selectedOrder.trackingNumber} workflow={selectedOrder.shippingWorkflow} initialTracking={selectedOrder.trackingSnapshot} initialCheckedAt={selectedOrder.trackingCheckedAt} onUpdated={({ orderStatus }) => { if (orderStatus && orderStatus !== selectedOrder.status) void loadOrders(appliedFilters); }} />
                       </div>
                     ) : null}
+                    <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+                      <h4 className="font-medium text-white">Avisos por mail</h4>
+                      <p className="text-xs text-stone-300">Destino: {selectedOrder.contactEmail}. {data?.emailConfiguration?.ready ? `Envío habilitado con ${data.emailConfiguration.provider === "brevo" ? "Brevo" : "Resend"}.` : "Envío de mails pendiente de habilitación o configuración."}</p>
+                      {selectedOrder.notifications?.length ? selectedOrder.notifications.map((notification) => <div key={notification.id} className="border-t border-white/10 pt-2 text-sm text-stone-300">
+                        <p>{({ CREATED: "Pedido recibido", CONFIRMED: "Pedido confirmado", SHIPPED: "Despacho", DELIVERED: "Entrega", TRACKING_UPDATE: "Movimiento del envío" } as Record<string, string>)[notification.type] || notification.type} · {({ PENDING: "Pendiente", SENDING: "Enviando", SENT: "Aceptado por el proveedor", FAILED: "Rechazado por el proveedor", UNKNOWN: "Entrega al proveedor incierta", REVIEW: "Requiere revisión" } as Record<string, string>)[notification.status] || notification.status}</p>
+                        {notification.lastError && <p className="mt-1 text-xs text-amber-200">{notification.lastError}</p>}
+                        {notification.sentAt && <p className="text-xs">{new Date(notification.sentAt).toLocaleString("es-AR")}</p>}
+                      </div>) : <p className="text-sm text-stone-400">Este pedido todavía no tiene avisos registrados.</p>}
+                      <Button type="button" variant="outline" size="sm" disabled={savingOrderId === selectedOrder.id || !data?.emailConfiguration?.ready} onClick={() => void retryNotifications(selectedOrder.id)}>Reintentar correos pendientes</Button>
+                    </div>
                   </div>
 
                   <div className="space-y-4 rounded-[1.5rem] border border-white/10 bg-black/20 p-5">
@@ -701,12 +777,21 @@ export default function AdminOrdersPage() {
                           value={drafts[selectedOrder.id]?.trackingNumber ?? selectedOrder.trackingNumber ?? ""}
                           onChange={(event) => updateDraft(selectedOrder.id, "trackingNumber", event.target.value)}
                           placeholder="Codigo de seguimiento"
+                          maxLength={40}
                           className="border-white/10 bg-black/20 text-white placeholder:text-stone-500"
                         />
                       </div>
+                      {selectedInsurance?.selected && <div className="space-y-3 rounded-2xl border border-gold-500/20 bg-gold-500/5 p-4">
+                        <p className="text-sm font-medium text-white">Valor Declarado · {formatCurrency(selectedInsurance.declaredValue)}</p>
+                        <p className="text-xs text-stone-300">Registrá la contratación real para este código antes de despachar. Seleccionarlo en la compra no contrata la cobertura con Correo.</p>
+                        <label className="flex items-start gap-2 text-sm text-stone-200"><input type="checkbox" className="mt-1 accent-gold-600" checked={drafts[selectedOrder.id]?.insuranceConfirmed ?? false} onChange={event => updateDraft(selectedOrder.id, "insuranceConfirmed", event.target.checked)} />Contraté Valor Declarado para este envío y verifiqué la admisión de su contenido.</label>
+                        <label className="block space-y-2 text-xs text-stone-300"><span>Referencia del comprobante o contratación</span><Input value={drafts[selectedOrder.id]?.insuranceReference ?? ""} maxLength={191} onChange={event => updateDraft(selectedOrder.id, "insuranceReference", event.target.value)} placeholder="Referencia de Correo" className="border-white/10 bg-black/20 text-white placeholder:text-stone-500" /></label>
+                      </div>}
                     </div>
 
                     <div className="grid gap-2">
+                      {error && <p role="alert" className="text-sm text-red-200">{error}</p>}
+                      {notice && <p role="status" className="text-sm text-amber-100">{notice}</p>}
                       <Button
                         className="bg-gold-600 text-white hover:bg-gold-700"
                         disabled={savingOrderId === selectedOrder.id}
@@ -756,6 +841,10 @@ export default function AdminOrdersPage() {
                         <span className="font-semibold text-white">{formatCurrency(selectedOrder.total)}</span>
                       </div>
                       <div className="mt-2 flex items-center justify-between">
+                        <span>Envío {selectedOrder.shippingMethod === "express" ? "express" : "estándar"}{selectedInsurance?.selected ? " y Valor Declarado" : ""}</span>
+                        <span>{selectedOrder.shipping === 0 ? "Gratis" : formatCurrency(selectedOrder.shipping)}</span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between">
                         <span>Items</span>
                         <span>{selectedOrder.itemsCount}</span>
                       </div>
@@ -763,6 +852,7 @@ export default function AdminOrdersPage() {
                         <span>Fecha</span>
                         <span>{dateFormatter.format(new Date(selectedOrder.createdAt))}</span>
                       </div>
+                      <ShippingSnapshotDetails value={selectedOrder.shippingSnapshot} />
                     </div>
                   </div>
                 </div>

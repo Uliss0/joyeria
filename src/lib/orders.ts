@@ -11,10 +11,10 @@ export const ORDER_STATUS_OPTIONS = [
 export type OrderStatusValue = (typeof ORDER_STATUS_OPTIONS)[number];
 
 export const PAYMENT_METHOD_OPTIONS = [
+  "MODO",
   "MERCADO_PAGO",
   "TRANSFERENCIA",
   "EFECTIVO",
-  "TARJETA",
 ] as const;
 
 export type PaymentMethodValue = (typeof PAYMENT_METHOD_OPTIONS)[number];
@@ -29,7 +29,11 @@ export const ORDER_STATUS_LABELS: Record<OrderStatusValue, string> = {
   REFUNDED: "Reembolsado",
 };
 
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethodValue, string> = {
+export const PAYMENT_METHOD_LABELS: Record<
+  PaymentMethodValue | "TARJETA",
+  string
+> = {
+  MODO: "MODO",
   MERCADO_PAGO: "Mercado Pago",
   TRANSFERENCIA: "Transferencia bancaria",
   EFECTIVO: "Efectivo",
@@ -50,7 +54,8 @@ export function formatCurrency(value: number) {
   return new Intl.NumberFormat("es-AR", {
     style: "currency",
     currency: "ARS",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
 }
 
@@ -61,16 +66,17 @@ export function getOrderStatusLabel(status: string | null | undefined) {
 
 export function getOrderStatusColor(status: string | null | undefined) {
   if (!status) return "border-white/10 bg-white/5 text-stone-200";
-  return ORDER_STATUS_COLORS[status as OrderStatusValue] ?? "border-white/10 bg-white/5 text-stone-200";
+  return (
+    ORDER_STATUS_COLORS[status as OrderStatusValue] ??
+    "border-white/10 bg-white/5 text-stone-200"
+  );
 }
 
 export function getPaymentMethodLabel(method: string | null | undefined) {
   if (!method) return "Sin informar";
-  return PAYMENT_METHOD_LABELS[method as PaymentMethodValue] ?? method;
-}
-
-export function isCardPaymentMethod(method: string | null | undefined) {
-  return method === "TARJETA";
+  return (
+    PAYMENT_METHOD_LABELS[method as PaymentMethodValue | "TARJETA"] ?? method
+  );
 }
 
 export function buildOrderNumber() {

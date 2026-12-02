@@ -31,7 +31,7 @@ export async function PUT(
 
     const userId = (session.user as any).id as string;
     const existing = await prisma.address.findFirst({
-      where: { id: addressId, userId },
+      where: { id: addressId, userId, isSaved: true },
     });
 
     if (!existing) {
@@ -91,7 +91,7 @@ export async function DELETE(
 
     const userId = (session.user as any).id as string;
     const address = await prisma.address.findFirst({
-      where: { id: addressId, userId },
+      where: { id: addressId, userId, isSaved: true },
     });
 
     if (!address) {
@@ -99,11 +99,12 @@ export async function DELETE(
     }
 
     await prisma.$transaction(async (tx) => {
-      await tx.address.delete({ where: { id: addressId } });
+      // Keep historical order references intact when removing an address from the book.
+      await tx.address.update({ where: { id: addressId }, data: { isSaved: false, isDefault: false } });
 
       if (address.isDefault) {
         const nextDefault = await tx.address.findFirst({
-          where: { userId },
+          where: { userId, isSaved: true },
           orderBy: { createdAt: "desc" },
         });
 

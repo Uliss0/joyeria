@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Bell, Lock, Mail, ShieldCheck, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,15 +7,12 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 
 export function AccountSettings() {
-  const [emailNotifications, setEmailNotifications] = useState(true);
-  const [promoNotifications, setPromoNotifications] = useState(false);
-
   return (
     <div className="space-y-8 text-foreground">
       <div>
         <h3 className="text-xl font-serif font-light text-foreground">Preferencias de notificaciones</h3>
         <p className="text-sm text-muted-foreground font-sans mt-1">
-          Controla cómo te comunicamos novedades, pedidos y actualizaciones exclusivas.
+          Información sobre los avisos de tu compra.
         </p>
       </div>
 
@@ -28,15 +24,9 @@ export function AccountSettings() {
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-foreground">Alertas de pedidos</p>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Confirmaciones, envíos y actualizaciones del estado de tu compra.
+              Los avisos de compra y despacho se envían al email de contacto que indicás al comprar, cuando el servicio de mails de la tienda está habilitado. El estado del pedido siempre está disponible en Mis pedidos.
             </p>
           </div>
-          <input
-            type="checkbox"
-            className="h-4 w-4 mt-1 accent-gold-600 rounded cursor-pointer"
-            checked={emailNotifications}
-            onChange={(e) => setEmailNotifications(e.target.checked)}
-          />
         </div>
 
         <div className="border-t border-border/60 pt-4 flex items-start gap-4">
@@ -46,15 +36,9 @@ export function AccountSettings() {
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-foreground">Promociones y lanzamientos</p>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Acceso anticipado a colecciones exclusivas y novedades de MOKSHA.
+              La suscripción a promociones todavía no está habilitada.
             </p>
           </div>
-          <input
-            type="checkbox"
-            className="h-4 w-4 mt-1 accent-gold-600 rounded cursor-pointer"
-            checked={promoNotifications}
-            onChange={(e) => setPromoNotifications(e.target.checked)}
-          />
         </div>
       </div>
 

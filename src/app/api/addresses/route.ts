@@ -26,19 +26,25 @@ const normalizeType = (value: unknown) =>
 export async function GET() {
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const addresses = await prisma.address.findMany({
-      where: { userId: (session.user as any).id },
+      where: { userId: (session.user as any).id, isSaved: true },
       orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
     });
 
-    return NextResponse.json({ addresses: addresses.map(mapAddress) });
+    return NextResponse.json(
+      { addresses: addresses.map(mapAddress) },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     console.error("GET /api/addresses error", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 },
+    );
   }
 }
 
@@ -50,15 +56,27 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const requiredFields = ["firstName", "lastName", "address1", "city", "state", "zipCode", "country"];
+    const requiredFields = [
+      "firstName",
+      "lastName",
+      "address1",
+      "city",
+      "state",
+      "zipCode",
+      "country",
+    ];
     const missing = requiredFields.filter((field) => !body?.[field]);
     if (missing.length > 0) {
-      return NextResponse.json({ error: `Missing fields: ${missing.join(", ")}` }, { status: 400 });
+      return NextResponse.json(
+        { error: `Missing fields: ${missing.join(", ")}` },
+        { status: 400 },
+      );
     }
 
     const userId = (session.user as any).id as string;
     const shouldBeDefault =
-      Boolean(body?.isDefault) || (await prisma.address.count({ where: { userId } })) === 0;
+      Boolean(body?.isDefault) ||
+      (await prisma.address.count({ where: { userId, isSaved: true } })) === 0;
 
     const created = await prisma.$transaction(async (tx) => {
       if (shouldBeDefault) {
@@ -83,6 +101,7 @@ export async function POST(req: Request) {
           country: body.country || "Argentina",
           phone: body.phone || undefined,
           isDefault: shouldBeDefault,
+          isSaved: true,
         },
       });
     });
@@ -90,6 +109,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ address: mapAddress(created) }, { status: 201 });
   } catch (error) {
     console.error("POST /api/addresses error", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 },
+    );
   }
 }

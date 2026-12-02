@@ -3,8 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail, Sparkles, User } from "lucide-react";
+import { getSafeCallbackUrl } from "@/lib/auth/redirect";
+import {
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  Sparkles,
+  User,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,9 +22,10 @@ import { cn } from "@/lib/utils";
 interface AuthFormProps {
   mode: "signin" | "signup";
   className?: string;
+  callbackUrl?: string;
 }
 
-export function AuthForm({ mode, className }: AuthFormProps) {
+export function AuthForm({ mode, className, callbackUrl }: AuthFormProps) {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -26,7 +36,7 @@ export function AuthForm({ mode, className }: AuthFormProps) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const router = useRouter();
+  const destination = getSafeCallbackUrl(callbackUrl);
 
   const isSignUp = mode === "signup";
 
@@ -69,7 +79,7 @@ export function AuthForm({ mode, className }: AuthFormProps) {
           email: formData.email,
           password: formData.password,
           redirect: false,
-          callbackUrl: "/",
+          callbackUrl: destination,
         });
 
         if (signInResult?.error) {
@@ -77,20 +87,20 @@ export function AuthForm({ mode, className }: AuthFormProps) {
           return;
         }
 
-        window.location.href = signInResult?.url ?? "/";
+        window.location.href = destination;
       } else {
         // Sign in logic
         const result = await signIn("credentials", {
           email: formData.email,
           password: formData.password,
           redirect: false,
-          callbackUrl: "/",
+          callbackUrl: destination,
         });
 
         if (result?.error) {
           setError("Credenciales inválidas. Verifica tu correo y contraseña.");
         } else {
-          window.location.href = result?.url ?? "/";
+          window.location.href = destination;
         }
       }
     } catch (error: any) {
@@ -103,7 +113,7 @@ export function AuthForm({ mode, className }: AuthFormProps) {
   const handleSocialSignIn = async (provider: string) => {
     setIsLoading(true);
     try {
-      await signIn(provider, { callbackUrl: "/" });
+      await signIn(provider, { callbackUrl: destination });
     } catch (error) {
       setError("Error al iniciar sesión con Google");
       setIsLoading(false);
@@ -114,7 +124,7 @@ export function AuthForm({ mode, className }: AuthFormProps) {
     <div
       className={cn(
         "w-full rounded-3xl border border-border/80 bg-card/95 backdrop-blur-xl p-8 sm:p-10 shadow-2xl shadow-black/20 text-foreground transition-all",
-        className
+        className,
       )}
     >
       {/* Brand Icon Header */}
@@ -182,7 +192,10 @@ export function AuthForm({ mode, className }: AuthFormProps) {
       <form onSubmit={handleSubmit} className="space-y-4">
         {isSignUp && (
           <div className="space-y-1.5">
-            <Label htmlFor="name" className="text-xs uppercase tracking-wider font-semibold text-foreground/80">
+            <Label
+              htmlFor="name"
+              className="text-xs uppercase tracking-wider font-semibold text-foreground/80"
+            >
               Nombre completo
             </Label>
             <div className="relative">
@@ -202,7 +215,10 @@ export function AuthForm({ mode, className }: AuthFormProps) {
         )}
 
         <div className="space-y-1.5">
-          <Label htmlFor="email" className="text-xs uppercase tracking-wider font-semibold text-foreground/80">
+          <Label
+            htmlFor="email"
+            className="text-xs uppercase tracking-wider font-semibold text-foreground/80"
+          >
             Correo electrónico
           </Label>
           <div className="relative">
@@ -221,7 +237,10 @@ export function AuthForm({ mode, className }: AuthFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="password" className="text-xs uppercase tracking-wider font-semibold text-foreground/80">
+          <Label
+            htmlFor="password"
+            className="text-xs uppercase tracking-wider font-semibold text-foreground/80"
+          >
             Contraseña
           </Label>
           <div className="relative">
@@ -242,16 +261,25 @@ export function AuthForm({ mode, className }: AuthFormProps) {
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-0.5 cursor-pointer"
               tabIndex={-1}
-              aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
+              aria-label={
+                showPassword ? "Ocultar contraseña" : "Ver contraseña"
+              }
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
             </button>
           </div>
         </div>
 
         {isSignUp && (
           <div className="space-y-1.5">
-            <Label htmlFor="confirmPassword" className="text-xs uppercase tracking-wider font-semibold text-foreground/80">
+            <Label
+              htmlFor="confirmPassword"
+              className="text-xs uppercase tracking-wider font-semibold text-foreground/80"
+            >
               Confirmar contraseña
             </Label>
             <div className="relative">
@@ -260,7 +288,9 @@ export function AuthForm({ mode, className }: AuthFormProps) {
                 id="confirmPassword"
                 type={showConfirmPassword ? "text" : "password"}
                 value={formData.confirmPassword}
-                onChange={(e) => handleInputChange("confirmPassword", e.target.value)}
+                onChange={(e) =>
+                  handleInputChange("confirmPassword", e.target.value)
+                }
                 placeholder="••••••••"
                 required
                 disabled={isLoading}
@@ -272,9 +302,15 @@ export function AuthForm({ mode, className }: AuthFormProps) {
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-0.5 cursor-pointer"
                 tabIndex={-1}
-                aria-label={showConfirmPassword ? "Ocultar contraseña" : "Ver contraseña"}
+                aria-label={
+                  showConfirmPassword ? "Ocultar contraseña" : "Ver contraseña"
+                }
               >
-                {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showConfirmPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
               </button>
             </div>
           </div>
@@ -296,7 +332,9 @@ export function AuthForm({ mode, className }: AuthFormProps) {
           {isLoading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>{isSignUp ? "Creando cuenta..." : "Iniciando sesión..."}</span>
+              <span>
+                {isSignUp ? "Creando cuenta..." : "Iniciando sesión..."}
+              </span>
             </>
           ) : (
             <span>{isSignUp ? "Crear cuenta" : "Iniciar sesión"}</span>
@@ -309,7 +347,7 @@ export function AuthForm({ mode, className }: AuthFormProps) {
         <p className="text-sm text-muted-foreground font-sans">
           {isSignUp ? "¿Ya tienes una cuenta?" : "¿No tienes una cuenta aún?"}{" "}
           <Link
-            href={isSignUp ? "/auth/signin" : "/auth/signup"}
+            href={`${isSignUp ? "/auth/signin" : "/auth/signup"}?callbackUrl=${encodeURIComponent(destination)}`}
             className="text-gold-500 hover:text-gold-400 font-medium transition-colors hover:underline underline-offset-4 ml-1"
           >
             {isSignUp ? "Inicia sesión" : "Regístrate ahora"}

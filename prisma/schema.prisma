@@ -49,7 +49,7 @@ model Account {
 }
 
 model Session {
-  sessionToken String   @unique
+  sessionToken String   @id
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -218,9 +218,23 @@ model InstagramPost {
   isActive  Boolean  @default(true)
   order     Int      @default(0)
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  updatedAt DateTime @default(now()) @updatedAt
 
   @@map("instagram_posts")
+}
+
+model DeveloperPayout {
+  id        String   @id
+  year      Int
+  month     Int
+  amount    Decimal
+  paidAt    DateTime?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime
+
+  @@unique([year, month], map: "developer_payouts_year_month_key")
+  @@map("developer_payouts")
 }
 
 
@@ -237,10 +251,25 @@ model Order {
   currency          String      @default("ARS")
   paymentMethod     String?
   paymentId         String?
+  checkoutKey       String?     @unique @db.VarChar(36)
+  checkoutRequestHash String?    @db.VarChar(64)
+  contactEmail      String?     @db.VarChar(254)
+  shippingMethod    String?     @db.VarChar(16)
+  shippingWorkflow  String?     @db.VarChar(24)
+  shippingPreparation Json?
+  shippingExportedAt DateTime?
+  shippingBatchId   String?
+  variantReservations Json?
   shippingAddressId String
   billingAddressId  String?
-  notes             String?
+  notes             String?     @db.Text
   trackingNumber    String?
+  shippingSnapshot  Json?
+  trackingSnapshot  Json?
+  trackingCheckedAt DateTime?
+  trackingAttemptedAt DateTime?
+  trackingLastError String? @db.Text
+  trackingCompletedAt DateTime?
   shippedAt         DateTime?
   deliveredAt       DateTime?
   createdAt         DateTime    @default(now())
@@ -249,11 +278,126 @@ model Order {
   billingAddress    Address?    @relation("OrderBillingAddress", fields: [billingAddressId], references: [id])
   shippingAddress   Address     @relation("OrderShippingAddress", fields: [shippingAddressId], references: [id])
   user              User        @relation(fields: [userId], references: [id])
+  notifications     OrderNotification[]
+  shippingBatch     ShippingBatch? @relation(fields: [shippingBatchId], references: [id], onDelete: SetNull)
+  shippingImport    ShippingImport?
+  modoPayment       ModoPayment?
 
   @@index([billingAddressId], map: "orders_billingAddressId_fkey")
   @@index([shippingAddressId], map: "orders_shippingAddressId_fkey")
   @@index([userId], map: "orders_userId_fkey")
+  @@index([status, trackingAttemptedAt])
+  @@index([shippingBatchId])
   @@map("orders")
+}
+
+model ModoPayment {
+  orderId          String            @id
+  environment      String            @db.VarChar(12)
+  status           ModoPaymentStatus @default(PENDING)
+  reference        String?           @unique @db.VarChar(36)
+  paymentRequestId String?           @unique @db.VarChar(36)
+  transactionId    String?           @db.VarChar(191)
+  paidAmount       Decimal?
+  installments     Int?
+  expiresAt        DateTime
+  nextCheckAt      DateTime
+  updatedAt        DateTime          @updatedAt
+  order            Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([environment, status, nextCheckAt])
+  @@map("modo_payments")
+}
+
+enum ModoPaymentStatus {
+  PENDING
+  STARTING
+  OPEN
+  PROCESSING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  REVIEW
+}
+
+model ShippingSettings {
+  id        String   @id @default("default") @db.VarChar(32)
+  config    Json
+  updatedAt DateTime @updatedAt
+
+  @@map("shipping_settings")
+}
+
+model ShippingImport {
+  id                  String   @id @default(cuid())
+  orderId             String   @unique
+  status              String   @default("PENDING") @db.VarChar(16)
+  extOrderId          String   @unique @db.VarChar(191)
+  payload             Json?
+  requestHash         String?  @db.VarChar(64)
+  providerCustomerId  String?  @db.VarChar(32)
+  providerEnvironment String?  @db.VarChar(16)
+  externalShippingId  String?  @db.VarChar(191)
+  trackingNumber      String?  @db.VarChar(64)
+  attempts            Int      @default(0)
+  lastError           String?  @db.Text
+  nextAttemptAt       DateTime?
+  attemptedAt         DateTime?
+  importedAt          DateTime?
+  reviewedAt          DateTime?
+  reviewedBy          String?
+  reviewNote          String? @db.Text
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@map("shipping_imports")
+}
+
+model ShippingCsvProfile {
+  id        String   @id @default("micorreo") @db.VarChar(32)
+  config    Json
+  updatedAt DateTime @updatedAt
+
+  @@map("shipping_csv_profiles")
+}
+
+model ShippingBatch {
+  id           String   @id @default(cuid())
+  filename     String   @db.VarChar(191)
+  status       String   @default("EXPORTED") @db.VarChar(16)
+  profile      Json
+  csvContent   String   @db.LongText
+  orderIds     Json
+  orderNumbers Json
+  createdBy    String
+  createdAt    DateTime @default(now())
+  orders       Order[]
+
+  @@index([createdAt])
+  @@map("shipping_batches")
+}
+
+model OrderNotification {
+  id         String   @id @default(cuid())
+  orderId    String
+  eventKey   String   @unique @db.VarChar(191)
+  type       String   @db.VarChar(32)
+  payload    Json
+  status     String   @default("PENDING") @db.VarChar(16)
+  attempts   Int      @default(0)
+  lastError  String?  @db.Text
+  providerId String?
+  sentAt     DateTime?
+  nextAttemptAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, status])
+  @@index([status, nextAttemptAt])
+  @@map("order_notifications")
 }
 
 model OrderItem {
@@ -286,6 +430,7 @@ model Address {
   country       String      @default("Argentina")
   phone         String?
   isDefault     Boolean     @default(false)
+  isSaved       Boolean     @default(true)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -302,7 +447,7 @@ model producttoproducttag {
   products     Product    @relation(fields: [A], references: [id], onDelete: Cascade, map: "_ProductToProductTag_A_fkey")
   product_tags ProductTag @relation(fields: [B], references: [id], onDelete: Cascade, map: "_ProductToProductTag_B_fkey")
 
-  @@unique([A, B], map: "_ProductToProductTag_AB_unique")
+  @@id([A, B])
   @@index([B], map: "_ProductToProductTag_B_index")
   @@map("_producttoproducttag")
 }

@@ -6,6 +6,7 @@ import { Eye, Package, RefreshCw, ShoppingBag, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { OrderTracking } from "@/shared/components/OrderTracking";
 import {
   formatCurrency,
   getOrderStatusColor,
@@ -21,6 +22,7 @@ interface Order {
   paymentMethod: string | null;
   createdAt: string;
   trackingNumber?: string | null;
+  shippingWorkflow?: string | null;
   shippingAddress: {
     firstName: string;
     lastName: string;
@@ -49,7 +51,7 @@ export function OrdersList() {
     setError(null);
 
     try {
-      const response = await fetch("/api/orders", { credentials: "include" });
+      const response = await fetch("/api/orders", { credentials: "include", cache: "no-store" });
       const payload = await response.json().catch(() => null);
 
       if (!response.ok) {
@@ -170,6 +172,8 @@ export function OrdersList() {
                     </span>
                   )}
                 </div>
+
+                {order.trackingNumber && <div className="rounded-xl border border-border p-3"><OrderTracking key={`${order.id}:${order.trackingNumber}`} orderId={order.id} trackingNumber={order.trackingNumber} workflow={order.shippingWorkflow} onUpdated={({ orderStatus }) => { if (orderStatus && orderStatus !== order.status) setOrders(current => current.map(item => item.id === order.id ? { ...item, status: orderStatus } : item)); }} /></div>}
 
                 {firstItem && (
                   <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-background/50 p-3">

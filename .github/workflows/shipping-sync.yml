@@ -1,0 +1,35 @@
+name: Sincronizar envios
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: shipping-sync
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      SHIPPING_SYNC_URL: ${{ secrets.SHIPPING_SYNC_URL }}
+      SHIPPING_CRON_SECRET: ${{ secrets.SHIPPING_CRON_SECRET }}
+    steps:
+      - name: Importar pedidos, actualizar seguimiento y reintentar avisos
+        shell: bash
+        run: |
+          if [ -z "$SHIPPING_SYNC_URL" ] || [ -z "$SHIPPING_CRON_SECRET" ]; then
+            echo 'Configurar los secrets SHIPPING_SYNC_URL y SHIPPING_CRON_SECRET del repositorio.'
+            exit 1
+          fi
+          case "$SHIPPING_SYNC_URL" in
+            https://*) ;;
+            *) echo 'SHIPPING_SYNC_URL debe ser la URL HTTPS del endpoint /api/cron/shipping.'; exit 1 ;;
+          esac
+          curl --request POST --max-time 55 --fail-with-body --silent --show-error \
+            --header "Authorization: Bearer $SHIPPING_CRON_SECRET" \
+            "$SHIPPING_SYNC_URL"

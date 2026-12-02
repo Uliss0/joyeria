@@ -3,15 +3,32 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/config";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/orders";
+import { getOrderDestination } from "@/lib/shipping/destination";
 
 function formatOrder(order: any) {
+  const destination = getOrderDestination(order.shippingAddress, order.shippingPreparation, order.contactEmail);
   return {
     id: order.id,
     orderNumber: order.orderNumber,
     status: order.status,
     total: Number(order.total),
     paymentMethod: order.paymentMethod,
+    ...(order.modoPayment ? {
+      modoPayment: {
+        status: order.modoPayment.status,
+        installments: order.modoPayment.installments,
+        paidAmount: order.modoPayment.status === "ACCEPTED" && order.modoPayment.paidAmount !== null
+          ? Number(order.modoPayment.paidAmount) : null,
+      },
+    } : {}),
+    contactEmail: destination.recipientEmail,
+    shippingMethod: order.shippingMethod ?? null,
+    shippingWorkflow: order.shippingWorkflow ?? "micorreo_csv",
+    shippingPreparation: order.shippingPreparation ?? null,
     trackingNumber: order.trackingNumber || null,
+    trackingSnapshot: order.trackingSnapshot ?? null,
+    trackingCheckedAt: order.trackingCheckedAt?.toISOString() ?? null,
+    shippingSnapshot: order.shippingSnapshot ?? null,
     shippedAt: order.shippedAt?.toISOString() ?? null,
     deliveredAt: order.deliveredAt?.toISOString() ?? null,
     createdAt: order.createdAt.toISOString(),
@@ -19,7 +36,7 @@ function formatOrder(order: any) {
     shipping: Number(order.shipping),
     currency: order.currency,
     formattedTotal: formatCurrency(Number(order.total)),
-    shippingAddress: order.shippingAddress,
+    shippingAddress: destination.shippingAddress,
     billingAddress: order.billingAddress,
     items: order.items.map((item: any) => ({
       id: item.id,
@@ -58,7 +75,15 @@ export async function GET(_: Request, { params }: { params: Promise<{ orderId: s
         shipping: true,
         currency: true,
         paymentMethod: true,
+        modoPayment: { select: { status: true, installments: true, paidAmount: true } },
+        contactEmail: true,
+        shippingMethod: true,
+        shippingWorkflow: true,
+        shippingPreparation: true,
         trackingNumber: true,
+        trackingSnapshot: true,
+        trackingCheckedAt: true,
+        shippingSnapshot: true,
         shippedAt: true,
         deliveredAt: true,
         createdAt: true,
@@ -92,7 +117,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ orderId: s
       return NextResponse.json({ message: "Pedido no encontrado." }, { status: 404 });
     }
 
-    return NextResponse.json({ order: formatOrder(order) });
+    return NextResponse.json({ order: formatOrder(order) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("GET /api/orders/[orderId] error", error);
     return NextResponse.json({ message: "No se pudo cargar el pedido." }, { status: 500 });

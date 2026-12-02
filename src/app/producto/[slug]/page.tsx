@@ -19,9 +19,9 @@ type ProductWithDetails = (Product & { gender?: string | null }) & {
 };
 
 interface ProductPageProps {
-  params: {
+  params: Promise<{
     slug: string;
-  };
+  }>;
 }
 
 // Usamos React.cache para deduplicar las peticiones a la base de datos.

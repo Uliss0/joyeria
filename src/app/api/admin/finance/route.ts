@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth/config";
 import { dateRangeToWhere, getDateRange, toNumber, type PresetRange } from "@/lib/admin-date-range";
 import { prisma } from "@/lib/prisma";
+import { MODO_SALES_FILTER } from "@/lib/payments/modo-orders";
 
 const DEVELOPER_FEE_RATE = 0.05;
 const EXCLUDED_ORDER_STATUSES = ["CANCELLED", "REFUNDED"] as const;
@@ -61,6 +62,7 @@ export async function GET(req: NextRequest) {
   }
 
   const where = {
+    ...MODO_SALES_FILTER,
     status: {
       notIn: [...EXCLUDED_ORDER_STATUSES],
     },
@@ -70,6 +72,7 @@ export async function GET(req: NextRequest) {
   try {
     const currentMonth = getCurrentMonthRange();
     const currentMonthWhere = {
+      ...MODO_SALES_FILTER,
       status: {
         notIn: [...EXCLUDED_ORDER_STATUSES],
       },
@@ -276,6 +279,7 @@ export async function POST(req: NextRequest) {
     if (action === "mark-paid") {
       const aggregate = await prisma.order.aggregate({
         where: {
+          ...MODO_SALES_FILTER,
           status: {
             notIn: [...EXCLUDED_ORDER_STATUSES],
           },

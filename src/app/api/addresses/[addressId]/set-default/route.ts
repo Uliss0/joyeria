@@ -24,7 +24,7 @@ export async function PUT(
 
     const userId = (session.user as any).id as string;
     const address = await prisma.address.findFirst({
-      where: { id: addressId, userId },
+      where: { id: addressId, userId, isSaved: true },
     });
 
     if (!address) {
