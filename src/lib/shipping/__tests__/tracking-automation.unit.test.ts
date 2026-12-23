@@ -118,7 +118,7 @@ describe("shipping automation", () => {
           AND: expect.any(Array),
         }),
         orderBy: [
-          { trackingAttemptedAt: "asc" },
+          { trackingAttemptedAt: { sort: "asc", nulls: "first" } },
           { createdAt: "asc" },
           { id: "asc" },
         ],

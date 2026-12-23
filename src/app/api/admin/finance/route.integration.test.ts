@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   session: vi.fn(), aggregate: vi.fn(), groupBy: vi.fn(), findMany: vi.fn(),
-  soldProducts: vi.fn(), query: vi.fn(), execute: vi.fn(),
+  soldProducts: vi.fn(), findPayout: vi.fn(), upsertPayout: vi.fn(),
 }));
 vi.mock("next-auth", () => ({ getServerSession: mocks.session }));
 vi.mock("@/lib/auth/config", () => ({ authOptions: {} }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
   order: { aggregate: mocks.aggregate, groupBy: mocks.groupBy, findMany: mocks.findMany },
-  orderItem: { findMany: mocks.soldProducts }, $queryRaw: mocks.query, $executeRaw: mocks.execute,
+  orderItem: { findMany: mocks.soldProducts },
+  developerPayout: { findUnique: mocks.findPayout, upsert: mocks.upsertPayout },
 } }));
 
 import { GET, POST } from "./route";
@@ -76,8 +77,8 @@ beforeEach(() => {
   mocks.groupBy.mockResolvedValue([]);
   mocks.findMany.mockResolvedValue([]);
   mocks.soldProducts.mockResolvedValue([]);
-  mocks.query.mockResolvedValue([]);
-  mocks.execute.mockResolvedValue(1);
+  mocks.findPayout.mockResolvedValue(null);
+  mocks.upsertPayout.mockImplementation(async ({ create }: { create: { year: number; month: number; amount: number; paidAt: Date | null; notes: string | null } }) => create);
 });
 
 describe("admin finance", () => {
@@ -102,9 +103,9 @@ describe("admin finance", () => {
     }));
     expect(response.status).toBe(200);
     expect((await response.json()).payout.amountPaid).toBe(20);
-    expect(mocks.execute).toHaveBeenCalledTimes(1);
-    const [, ...values] = mocks.execute.mock.calls[0];
-    expect(values[3]).toBe(20);
+    expect(mocks.upsertPayout).toHaveBeenCalledTimes(1);
+    expect(mocks.upsertPayout.mock.calls[0][0].create.amount).toBe(20);
+    expect(mocks.upsertPayout.mock.calls[0][0].update.amount).toBe(20);
     expect(rows.filter((row) => matches(row, mocks.aggregate.mock.calls[0][0].where)).map((row) => row.total)).toEqual([200, 40, 60, 80, 20]);
   });
 
@@ -119,6 +120,6 @@ describe("admin finance", () => {
     expect((await GET(new NextRequest("https://shop.example/api/admin/finance"))).status).toBe(401);
     expect((await POST(new NextRequest("https://shop.example/api/admin/finance", { method: "POST" }))).status).toBe(401);
     expect(mocks.aggregate).not.toHaveBeenCalled();
-    expect(mocks.execute).not.toHaveBeenCalled();
+    expect(mocks.upsertPayout).not.toHaveBeenCalled();
   });
 });

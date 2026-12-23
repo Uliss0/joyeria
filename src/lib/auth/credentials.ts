@@ -5,12 +5,13 @@ import { prisma } from "@/lib/prisma";
 export async function authorizeCredentials(
   credentials: { email?: string; password?: string } | undefined,
 ) {
-  if (!credentials?.email || !credentials?.password) {
+  const normalizedEmail = credentials?.email?.trim().toLowerCase();
+  if (!normalizedEmail || !credentials?.password) {
     throw new Error("Email y contraseña son requeridos");
   }
 
   const user = await prisma.user.findUnique({
-    where: { email: credentials.email },
+    where: { email: normalizedEmail },
   });
   if (
     !user?.password ||

@@ -5,8 +5,9 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -44,7 +45,7 @@ model Account {
   user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([provider, providerAccountId])
-  @@index([userId], map: "accounts_userId_fkey")
+  @@index([userId])
   @@map("accounts")
 }
 
@@ -54,7 +55,7 @@ model Session {
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId], map: "sessions_userId_fkey")
+  @@index([userId])
   @@map("sessions")
 }
 
@@ -80,7 +81,7 @@ model Category {
   children    Category[] @relation("CategoryHierarchy")
   products    Product[]
 
-  @@index([parentId], map: "categories_parentId_fkey")
+  @@index([parentId])
   @@map("categories")
 }
 
@@ -115,7 +116,7 @@ model Product {
   variants            ProductVariant[]
   category            Category              @relation(fields: [categoryId], references: [id])
 
-  @@index([categoryId], map: "products_categoryId_fkey")
+  @@index([categoryId])
   @@map("products")
 }
 
@@ -128,7 +129,7 @@ model Favorite {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
-  @@index([productId], map: "favorites_productId_fkey")
+  @@index([productId])
   @@map("favorites")
 }
 
@@ -143,7 +144,7 @@ model ProductRating {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
-  @@index([productId], map: "product_ratings_productId_fkey")
+  @@index([productId])
   @@map("product_ratings")
 }
 
@@ -172,7 +173,7 @@ model ProductImage {
   createdAt DateTime @default(now())
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  @@index([productId], map: "product_images_productId_fkey")
+  @@index([productId])
   @@map("product_images")
 }
 
@@ -224,14 +225,14 @@ model InstagramPost {
 }
 
 model DeveloperPayout {
-  id        String   @id
+  id        String    @id @default(cuid())
   year      Int
   month     Int
   amount    Decimal
   paidAt    DateTime?
   notes     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@unique([year, month], map: "developer_payouts_year_month_key")
   @@map("developer_payouts")
@@ -244,9 +245,9 @@ model Order {
   orderNumber       String      @unique
   status            OrderStatus @default(PENDING)
   subtotal          Decimal
-  tax               Decimal     @default(0.000000000000000000000000000000)
-  shipping          Decimal     @default(0.000000000000000000000000000000)
-  discount          Decimal     @default(0.000000000000000000000000000000)
+  tax               Decimal     @default(0)
+  shipping          Decimal     @default(0)
+  discount          Decimal     @default(0)
   total             Decimal
   currency          String      @default("ARS")
   paymentMethod     String?
@@ -284,9 +285,9 @@ model Order {
   modoPayment       ModoPayment?
   paywayPayment     PaywayPayment?
 
-  @@index([billingAddressId], map: "orders_billingAddressId_fkey")
-  @@index([shippingAddressId], map: "orders_shippingAddressId_fkey")
-  @@index([userId], map: "orders_userId_fkey")
+  @@index([billingAddressId])
+  @@index([shippingAddressId])
+  @@index([userId])
   @@index([status, trackingAttemptedAt])
   @@index([shippingBatchId])
   @@map("orders")
@@ -401,7 +402,7 @@ model ShippingBatch {
   filename     String   @db.VarChar(191)
   status       String   @default("EXPORTED") @db.VarChar(16)
   profile      Json
-  csvContent   String   @db.LongText
+  csvContent   String   @db.Text
   orderIds     Json
   orderNumbers Json
   createdBy    String
@@ -460,8 +461,8 @@ model OrderItem {
   order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product   Product @relation(fields: [productId], references: [id])
 
-  @@index([orderId], map: "order_items_orderId_fkey")
-  @@index([productId], map: "order_items_productId_fkey")
+  @@index([orderId])
+  @@index([productId])
   @@map("order_items")
 }
 
@@ -487,7 +488,7 @@ model Address {
   billingOrders Order[]     @relation("OrderBillingAddress")
   orders        Order[]     @relation("OrderShippingAddress")
 
-  @@index([userId], map: "addresses_userId_fkey")
+  @@index([userId])
   @@map("addresses")
 }
 

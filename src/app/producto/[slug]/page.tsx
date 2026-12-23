@@ -114,8 +114,8 @@ async function getRelatedProducts(product: ProductWithDetails, limit = RELATED_L
   const orConditions: any[] = [];
   if (product.categoryId) orConditions.push({ categoryId: product.categoryId });
   if (tagIds.length > 0) orConditions.push({ producttoproducttag: { some: { B: { in: tagIds } } } });
-  if (product.material) orConditions.push({ material: { contains: product.material } });
-  if (product.gender) orConditions.push({ gender: { equals: product.gender } });
+  if (product.material) orConditions.push({ material: { contains: product.material, mode: "insensitive" } });
+  if (product.gender) orConditions.push({ gender: { equals: product.gender, mode: "insensitive" } });
 
   const related = await prisma.product.findMany({
     where: {

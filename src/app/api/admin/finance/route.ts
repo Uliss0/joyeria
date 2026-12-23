@@ -159,18 +159,21 @@ export async function GET(req: NextRequest) {
         where: currentMonthWhere,
         _sum: { total: true },
       }),
-      prisma.$queryRaw<
-        Array<{
-          year: number;
-          month: number;
-          amount: Prisma.Decimal | number;
-          paidAt: Date | null;
-          notes: string | null;
-        }>
-      >`SELECT year, month, amount, paidAt, notes
-        FROM developer_payouts
-        WHERE year = ${currentMonth.year} AND month = ${currentMonth.month}
-        LIMIT 1`,
+      prisma.developerPayout.findUnique({
+        where: {
+          year_month: {
+            year: currentMonth.year,
+            month: currentMonth.month,
+          },
+        },
+        select: {
+          year: true,
+          month: true,
+          amount: true,
+          paidAt: true,
+          notes: true,
+        },
+      }),
     ]);
 
     const totalSales = toNumber(aggregate._sum.total);
@@ -251,10 +254,10 @@ export async function GET(req: NextRequest) {
         year: currentMonth.year,
         month: currentMonth.month,
         amountDue: currentMonthDeveloperFee,
-        isPaid: Boolean(currentMonthPayout[0]?.paidAt),
-        paidAt: currentMonthPayout[0]?.paidAt?.toISOString() ?? null,
-        amountPaid: currentMonthPayout[0] ? toNumber(currentMonthPayout[0].amount) : null,
-        notes: currentMonthPayout[0]?.notes ?? null,
+        isPaid: Boolean(currentMonthPayout?.paidAt),
+        paidAt: currentMonthPayout?.paidAt?.toISOString() ?? null,
+        amountPaid: currentMonthPayout ? toNumber(currentMonthPayout.amount) : null,
+        notes: currentMonthPayout?.notes ?? null,
       },
     });
   } catch (error: any) {
@@ -300,71 +303,81 @@ export async function POST(req: NextRequest) {
 
       const paidAt = new Date();
 
-      await prisma.$executeRaw`
-        INSERT INTO developer_payouts (id, year, month, amount, paidAt, notes, createdAt, updatedAt)
-        VALUES (${crypto.randomUUID()}, ${currentMonth.year}, ${currentMonth.month}, ${amountDue}, ${paidAt}, ${notes}, NOW(3), NOW(3))
-        ON DUPLICATE KEY UPDATE
-          amount = VALUES(amount),
-          paidAt = VALUES(paidAt),
-          notes = VALUES(notes),
-          updatedAt = NOW(3)
-      `;
-
-      const payout = await prisma.$queryRaw<
-        Array<{
-          year: number;
-          month: number;
-          amount: Prisma.Decimal | number;
-          paidAt: Date | null;
-          notes: string | null;
-        }>
-      >`SELECT year, month, amount, paidAt, notes
-        FROM developer_payouts
-        WHERE year = ${currentMonth.year} AND month = ${currentMonth.month}
-        LIMIT 1`;
+      const payout = await prisma.developerPayout.upsert({
+        where: {
+          year_month: {
+            year: currentMonth.year,
+            month: currentMonth.month,
+          },
+        },
+        create: {
+          year: currentMonth.year,
+          month: currentMonth.month,
+          amount: amountDue,
+          paidAt,
+          notes,
+        },
+        update: {
+          amount: amountDue,
+          paidAt,
+          notes,
+        },
+        select: {
+          year: true,
+          month: true,
+          amount: true,
+          paidAt: true,
+          notes: true,
+        },
+      });
 
       return NextResponse.json({
         ok: true,
         payout: {
-          year: payout[0]?.year ?? currentMonth.year,
-          month: payout[0]?.month ?? currentMonth.month,
-          amountPaid: payout[0] ? toNumber(payout[0].amount) : amountDue,
-          paidAt: payout[0]?.paidAt?.toISOString() ?? paidAt.toISOString(),
-          notes: payout[0]?.notes ?? notes,
+          year: payout.year,
+          month: payout.month,
+          amountPaid: toNumber(payout.amount),
+          paidAt: payout.paidAt?.toISOString() ?? paidAt.toISOString(),
+          notes: payout.notes ?? notes,
         },
       });
     }
 
-    await prisma.$executeRaw`
-      INSERT INTO developer_payouts (id, year, month, amount, paidAt, notes, createdAt, updatedAt)
-      VALUES (${crypto.randomUUID()}, ${currentMonth.year}, ${currentMonth.month}, ${0}, ${null}, ${notes}, NOW(3), NOW(3))
-      ON DUPLICATE KEY UPDATE
-        paidAt = VALUES(paidAt),
-        notes = VALUES(notes),
-        updatedAt = NOW(3)
-    `;
-
-    const payout = await prisma.$queryRaw<
-      Array<{
-        year: number;
-        month: number;
-        amount: Prisma.Decimal | number;
-        paidAt: Date | null;
-        notes: string | null;
-      }>
-    >`SELECT year, month, amount, paidAt, notes
-      FROM developer_payouts
-      WHERE year = ${currentMonth.year} AND month = ${currentMonth.month}
-      LIMIT 1`;
+    const payout = await prisma.developerPayout.upsert({
+      where: {
+        year_month: {
+          year: currentMonth.year,
+          month: currentMonth.month,
+        },
+      },
+      create: {
+        year: currentMonth.year,
+        month: currentMonth.month,
+        amount: 0,
+        paidAt: null,
+        notes,
+      },
+      update: {
+        paidAt: null,
+        notes,
+      },
+      select: {
+        year: true,
+        month: true,
+        amount: true,
+        paidAt: true,
+        notes: true,
+      },
+    });
 
     return NextResponse.json({
       ok: true,
       payout: {
-        year: payout[0]?.year ?? currentMonth.year,
-        month: payout[0]?.month ?? currentMonth.month,
-        amountPaid: payout[0] ? toNumber(payout[0].amount) : 0,
+        year: payout.year,
+        month: payout.month,
+        amountPaid: toNumber(payout.amount),
         paidAt: null,
-        notes: payout[0]?.notes ?? notes,
+        notes: payout.notes ?? notes,
       },
     });
   } catch (error: any) {

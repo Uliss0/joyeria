@@ -86,7 +86,7 @@ export async function runShippingAutomation(
           ],
         },
         orderBy: [
-          { trackingAttemptedAt: "asc" },
+          { trackingAttemptedAt: { sort: "asc", nulls: "first" } },
           { createdAt: "asc" },
           { id: "asc" },
         ],

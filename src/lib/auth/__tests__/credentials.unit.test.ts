@@ -82,6 +82,16 @@ describe("database password authentication", () => {
     expect(authenticated.id).not.toBe("1");
   });
 
+  it("normalizes email casing and whitespace before querying PostgreSQL", async () => {
+    await authorizeCredentials({
+      email: "  Customer@Example.TEST  ",
+      password,
+    });
+    expect(mocks.findUser).toHaveBeenCalledWith({
+      where: { email: "customer@example.test" },
+    });
+  });
+
   it("fails closed during database failure instead of substituting a test identity", async () => {
     mocks.findUser.mockRejectedValue(new Error("Database unavailable"));
     await expect(

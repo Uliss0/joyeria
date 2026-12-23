@@ -19,7 +19,9 @@ export async function PUT(req: Request) {
 
     try {
       const updatedUser = await prisma.user.update({
-        where: { email: session.user.email },
+        where: session.user.id
+          ? { id: session.user.id }
+          : { email: session.user.email.trim().toLowerCase() },
         data: {
           ...(name ? { name } : {}),
         },
