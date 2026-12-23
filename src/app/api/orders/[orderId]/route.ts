@@ -21,6 +21,18 @@ function formatOrder(order: any) {
           ? Number(order.modoPayment.paidAmount) : null,
       },
     } : {}),
+    ...(order.paywayPayment ? {
+      paywayPayment: {
+        status: order.paywayPayment.status,
+        cardBrand: order.paywayPayment.cardBrand,
+        lastFourDigits: order.paywayPayment.lastFourDigits,
+        installments: order.paywayPayment.installments,
+        paidAmount: order.paywayPayment.status === "APPROVED" && order.paywayPayment.paidAmount !== null
+          ? Number(order.paywayPayment.paidAmount) : null,
+        ticket: order.paywayPayment.status === "APPROVED" ? order.paywayPayment.ticket : null,
+        statusMessage: order.paywayPayment.statusMessage,
+      },
+    } : {}),
     contactEmail: destination.recipientEmail,
     shippingMethod: order.shippingMethod ?? null,
     shippingWorkflow: order.shippingWorkflow ?? "micorreo_csv",
@@ -76,6 +88,17 @@ export async function GET(_: Request, { params }: { params: Promise<{ orderId: s
         currency: true,
         paymentMethod: true,
         modoPayment: { select: { status: true, installments: true, paidAmount: true } },
+        paywayPayment: {
+          select: {
+            status: true,
+            cardBrand: true,
+            lastFourDigits: true,
+            installments: true,
+            paidAmount: true,
+            ticket: true,
+            statusMessage: true,
+          },
+        },
         contactEmail: true,
         shippingMethod: true,
         shippingWorkflow: true,

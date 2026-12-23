@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Lora, Montserrat } from 'next/font/google';
 import { GoogleAnalytics } from '@next/third-parties/google';
 import Header from '@/shared/components/Header';
 import { Footer } from '@/shared/components/Footer';
@@ -6,6 +7,20 @@ import { AuthProvider } from '@/lib/auth/provider';
 import { OrganizationStructuredData } from '@/shared/components/OrganizationStructuredData';
 import { WhatsAppFloatingButton } from '@/shared/components/WhatsAppFloatingButton';
 import './globals.css';
+
+const lora = Lora({
+  subsets: ['latin'],
+  style: ['normal', 'italic'],
+  variable: '--font-lora',
+  display: 'swap',
+});
+
+const montserrat = Montserrat({
+  subsets: ['latin'],
+  style: ['normal', 'italic'],
+  variable: '--font-montserrat',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: {
@@ -82,7 +97,11 @@ export default function RootLayout({
   const gaId = process.env.NEXT_PUBLIC_GA_ID || process.env.GOOGLE_ANALYTICS_ID;
 
   return (
-    <html lang="es" className="dark" suppressHydrationWarning>
+    <html
+      lang="es"
+      className={`dark ${lora.variable} ${montserrat.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script
           dangerouslySetInnerHTML={{

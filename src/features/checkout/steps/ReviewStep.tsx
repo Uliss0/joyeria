@@ -14,6 +14,15 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatCurrency, getPaymentMethodLabel } from "@/lib/orders";
 import type { ShippingQuote } from "@/lib/checkout-pricing";
+import {
+  tokenizePaywayCard,
+  type PaywayPublicCheckoutConfig,
+} from "@/lib/payments/payway-cards";
+import {
+  createInitialPaywayCardState,
+  PaywayCardForm,
+  type PaywayCardFormState,
+} from "../components/PaywayCardForm";
 import { ShippingQuoteNotice } from "../components/ShippingQuoteNotice";
 import type {
   CheckoutItem,
@@ -30,6 +39,7 @@ interface ReviewStepProps {
   quoteLoading?: boolean;
   quoteError?: string | null;
   onQuoteRetry?: () => void;
+  paywayConfig?: PaywayPublicCheckoutConfig | null;
   onComplete: (order: CheckoutOrderResponse, paymentUrl?: string) => void;
   onBack: () => void;
   className?: string;
@@ -43,6 +53,7 @@ export function ReviewStep({
   quoteLoading,
   quoteError,
   onQuoteRetry,
+  paywayConfig = null,
   onComplete,
   onBack,
   className,
@@ -50,6 +61,9 @@ export function ReviewStep({
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requiresLogin, setRequiresLogin] = useState(false);
+  const [paywayCard, setPaywayCard] = useState<PaywayCardFormState>(
+    createInitialPaywayCardState,
+  );
   const processingRef = useRef(false);
   const quoteRef = useRef(quote);
   quoteRef.current = quote;
@@ -76,6 +90,19 @@ export function ReviewStep({
     : null;
   const paymentLabel = getPaymentMethodLabel(paymentData.paymentMethod);
   const paysWithModo = paymentData.paymentMethod === "MODO";
+  const paysWithPayway = paymentData.paymentMethod === "PAYWAY";
+
+  const resetIdempotencyForRetry = () => {
+    const digest = requestRef.current?.digest;
+    if (digest) {
+      try {
+        sessionStorage.removeItem(`moksha-checkout-idempotency:${digest}`);
+      } catch {
+        // ignore storage failures
+      }
+    }
+    requestRef.current = null;
+  };
 
   const handleCompleteOrder = async () => {
     if (processingRef.current) return;
@@ -88,6 +115,10 @@ export function ReviewStep({
       setError("Necesitamos una cotización vigente para confirmar el pedido.");
       return;
     }
+    if (paysWithPayway && !paywayConfig) {
+      setError("El pago con tarjeta no está disponible en este momento.");
+      return;
+    }
     processingRef.current = true;
     setIsProcessing(true);
     setError(null);
@@ -95,6 +126,26 @@ export function ReviewStep({
     let redirecting = false;
 
     try {
+      // 1) For Payway card checkout, tokenize straight from browser -> Payway BEFORE creating the order.
+      let paywayToken: {
+        token: string;
+        bin: string;
+        lastFourDigits: string;
+      } | null = null;
+
+      if (paysWithPayway && paywayConfig) {
+        const [expMonth = "", expYear = ""] = paywayCard.expiration.split("/");
+        paywayToken = await tokenizePaywayCard(paywayConfig, {
+          cardNumber: paywayCard.cardNumber,
+          expirationMonth: expMonth,
+          expirationYear: expYear,
+          securityCode: paywayCard.securityCode,
+          cardHolderName: paywayCard.cardHolderName,
+          identificationType: paywayCard.identificationType,
+          identificationNumber: paywayCard.identificationNumber,
+        });
+      }
+
       const requestData = {
         shippingData: {
           ...shippingData,
@@ -183,7 +234,42 @@ export function ReviewStep({
         }
       }
 
-      if (paysWithModo && typeof payload.checkout?.url === "string") {
+      if (paysWithPayway && paywayToken) {
+        const chargeResponse = await fetch(
+          `/api/orders/${encodeURIComponent(payload.order.id)}/payway`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              token: paywayToken.token,
+              bin: paywayToken.bin,
+              lastFourDigits: paywayToken.lastFourDigits,
+              paymentMethodId: paywayCard.paymentMethodId,
+              installments:
+                paywayCard.cardType === "debit" ? 1 : paywayCard.installments,
+            }),
+          },
+        );
+        const chargePayload = await chargeResponse.json().catch(() => null);
+
+        if (chargeResponse.status === 402) {
+          // Order was cancelled and stock restored by backend: rotate idempotency key for clean retry.
+          resetIdempotencyForRetry();
+          throw new Error(
+            chargePayload?.message ||
+              "El pago con tarjeta fue rechazado. Probá con otra tarjeta o medio de pago.",
+          );
+        }
+
+        if (!chargeResponse.ok && chargeResponse.status !== 202) {
+          throw new Error(
+            chargePayload?.message ||
+              "No pudimos procesar el pago con Payway. Consultá tus pedidos antes de reintentar.",
+          );
+        }
+
+        onComplete(payload.order as CheckoutOrderResponse);
+      } else if (paysWithModo && typeof payload.checkout?.url === "string") {
         onComplete(
           payload.order as CheckoutOrderResponse,
           payload.checkout.url,
@@ -322,10 +408,24 @@ export function ReviewStep({
                   {paymentLabel}
                 </span>
                 <span className="text-sm font-medium text-foreground">
-                  {paysWithModo ? "Pago online" : "Pago pendiente"}
+                  {paysWithModo || paysWithPayway
+                    ? "Pago online"
+                    : "Pago pendiente"}
                 </span>
               </div>
             </div>
+
+            {paysWithPayway && paywayConfig && (
+              <div className="mt-4">
+                <PaywayCardForm
+                  config={paywayConfig}
+                  value={paywayCard}
+                  onChange={setPaywayCard}
+                  total={total}
+                  disabled={isProcessing}
+                />
+              </div>
+            )}
           </div>
         </div>
 
@@ -385,7 +485,11 @@ export function ReviewStep({
                 ) : (
                   <>
                     <CheckCircle className="mr-2 h-4 w-4" />
-                    {paysWithModo ? "Pagá con MODO" : "Registrar pedido"}
+                    {paysWithPayway
+                      ? "Pagar con tarjeta"
+                      : paysWithModo
+                        ? "Pagá con MODO"
+                        : "Registrar pedido"}
                   </>
                 )}
               </Button>

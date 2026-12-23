@@ -282,6 +282,7 @@ model Order {
   shippingBatch     ShippingBatch? @relation(fields: [shippingBatchId], references: [id], onDelete: SetNull)
   shippingImport    ShippingImport?
   modoPayment       ModoPayment?
+  paywayPayment     PaywayPayment?
 
   @@index([billingAddressId], map: "orders_billingAddressId_fkey")
   @@index([shippingAddressId], map: "orders_shippingAddressId_fkey")
@@ -315,6 +316,38 @@ enum ModoPaymentStatus {
   OPEN
   PROCESSING
   ACCEPTED
+  REJECTED
+  EXPIRED
+  REVIEW
+}
+
+model PaywayPayment {
+  orderId           String              @id
+  environment       String              @db.VarChar(12)
+  status            PaywayPaymentStatus @default(PENDING)
+  siteTransactionId String              @unique @db.VarChar(40)
+  paywayPaymentId   String?             @unique @db.VarChar(64)
+  paymentMethodId   Int?
+  cardBrand         String?             @db.VarChar(40)
+  bin               String?             @db.VarChar(8)
+  lastFourDigits    String?             @db.VarChar(4)
+  installments      Int?
+  paidAmount        Decimal?
+  ticket            String?             @db.VarChar(64)
+  authorizationCode String?             @db.VarChar(64)
+  statusMessage     String?             @db.VarChar(191)
+  expiresAt         DateTime
+  updatedAt         DateTime            @updatedAt
+  order             Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([environment, status, expiresAt])
+  @@map("payway_payments")
+}
+
+enum PaywayPaymentStatus {
+  PENDING
+  PROCESSING
+  APPROVED
   REJECTED
   EXPIRED
   REVIEW
@@ -398,6 +431,23 @@ model OrderNotification {
   @@index([orderId, status])
   @@index([status, nextAttemptAt])
   @@map("order_notifications")
+}
+
+model NewsletterSubscriber {
+  id               String    @id @default(cuid())
+  email            String    @unique @db.VarChar(254)
+  name             String?   @db.VarChar(120)
+  source           String    @default("footer") @db.VarChar(32)
+  status           String    @default("SUBSCRIBED") @db.VarChar(16)
+  unsubscribeToken String    @unique @db.VarChar(64)
+  brevoSyncedAt    DateTime?
+  brevoLastError   String?   @db.Text
+  subscribedAt     DateTime  @default(now())
+  unsubscribedAt   DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status])
+  @@map("newsletter_subscribers")
 }
 
 model OrderItem {

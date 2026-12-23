@@ -10,6 +10,10 @@ import {
   sendOrderEmail,
   type OrderEmailProvider,
 } from "./providers";
+import {
+  renderOrderEmailHtml,
+  renderTrackingUpdateEmailHtml,
+} from "./email-templates";
 
 export type OrderNotificationType =
   | "CREATED"
@@ -59,46 +63,15 @@ export function getOrderEmailConfigurationStatus() {
   return { enabled, configured, ready: enabled && configured, provider };
 }
 
-function escapeHtml(value: string) {
-  return value.replace(
-    /[&<>"']/g,
-    (character) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        character
-      ]!,
-  );
-}
-
-function notificationPayload(
-  to: string,
-  subject: string,
-  lines: string[],
-  orderId: string,
-) {
+function buildOrderUrl(orderId: string): {
+  origin: string | null;
+  orderUrl: string | null;
+} {
   const origin = publicOrigin();
   const orderUrl = origin
     ? `${origin}/cuenta/pedidos/${encodeURIComponent(orderId)}`
     : null;
-  if (orderUrl) lines.push(`Ver tu pedido: ${orderUrl}`);
-  const html = lines
-    .map((line) => {
-      let content = escapeHtml(line).replace(/\n/g, "<br>");
-      if (line.includes(CORREO_TRACKING_URL))
-        content = content.replace(
-          CORREO_TRACKING_URL,
-          `<a href="${CORREO_TRACKING_URL}">Consultar seguimiento en Correo Argentino</a>`,
-        );
-      if (orderUrl && line === `Ver tu pedido: ${orderUrl}`)
-        content = `<a href="${escapeHtml(orderUrl)}">Ver tu pedido en MOKSHA</a>`;
-      return `<p>${content}</p>`;
-    })
-    .join("");
-  return {
-    to,
-    subject,
-    text: lines.join("\n\n"),
-    html: `<div style="font-family:Arial,sans-serif;line-height:1.6">${html}</div>`,
-  };
+  return { origin, orderUrl };
 }
 
 function jsonRecord(
@@ -187,17 +160,54 @@ export async function enqueueOrderNotification(
       ? `Correo Argentino · seguimiento: ${order.trackingNumber}\n${CORREO_TRACKING_URL}`
       : "El código de seguimiento estará disponible cuando se registre el despacho.",
   ].filter(Boolean);
+  const { origin, orderUrl } = buildOrderUrl(order.id);
+  if (orderUrl) lines.push(`Ver tu pedido: ${orderUrl}`);
+  const addressLine = `${address.address1}${address.address2 ? `, ${address.address2}` : ""}, ${address.city}, ${address.state}, CP ${address.zipCode}`;
+  const html = renderOrderEmailHtml({
+    type,
+    orderNumber: order.orderNumber,
+    orderUrl,
+    origin,
+    items: order.items.map((item) => ({
+      name: item.product.name,
+      quantity: item.quantity,
+      total: Number(item.total),
+    })),
+    subtotal: Number(order.subtotal),
+    carrierCost,
+    shippingLabel: typeof shipping?.label === "string" ? shipping.label : null,
+    estimatedDelivery:
+      typeof shipping?.estimatedDelivery === "string"
+        ? shipping.estimatedDelivery
+        : null,
+    freeShippingThreshold:
+      shipping?.freeShipping === true &&
+      typeof shipping.freeShippingThreshold === "number"
+        ? shipping.freeShippingThreshold
+        : null,
+    insured,
+    insuranceCost,
+    declaredValue,
+    insuranceConfirmed: insurance?.status === "CONFIRMED",
+    insuranceReference:
+      typeof insurance?.reference === "string" ? insurance.reference : null,
+    total: Number(order.total),
+    recipientName: address.recipientName,
+    addressLine,
+    trackingNumber: order.trackingNumber || null,
+    trackingUrl: CORREO_TRACKING_URL,
+  });
   return tx.orderNotification.create({
     data: {
       orderId,
       type,
       eventKey,
-      payload: notificationPayload(
-        destination.recipientEmail || order.contactEmail || order.user.email,
-        `${titles[type]} · ${order.orderNumber}`,
-        lines,
-        order.id,
-      ),
+      payload: {
+        to: destination.recipientEmail || order.contactEmail || order.user.email,
+        subject: `${titles[type]} · ${order.orderNumber}`,
+        text: lines.join("\n\n"),
+        html,
+      },
     },
   });
 }
@@ -247,17 +257,28 @@ export async function enqueueTrackingNotification(
     "Este aviso informa un movimiento del transportista; no modifica el estado del pago.",
     CORREO_TRACKING_URL,
   ].filter(Boolean);
+  const { origin, orderUrl } = buildOrderUrl(order.id);
+  if (orderUrl) lines.push(`Ver tu pedido: ${orderUrl}`);
+  const html = renderTrackingUpdateEmailHtml({
+    orderNumber: order.orderNumber,
+    trackingNumber: tracking.trackingNumber,
+    trackingUrl: CORREO_TRACKING_URL,
+    orderUrl,
+    origin,
+    latestEvent: latest ?? null,
+    carrierStatus: tracking.status,
+  });
   return tx.orderNotification.create({
     data: {
       orderId,
       type: "TRACKING_UPDATE",
       eventKey,
-      payload: notificationPayload(
-        preparedEmail || order.contactEmail || order.user.email,
-        `Novedades de tu envío · ${order.orderNumber}`,
-        lines,
-        order.id,
-      ),
+      payload: {
+        to: preparedEmail || order.contactEmail || order.user.email,
+        subject: `Novedades de tu envío · ${order.orderNumber}`,
+        text: lines.join("\n\n"),
+        html,
+      },
     },
   });
 }

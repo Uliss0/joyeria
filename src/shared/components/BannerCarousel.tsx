@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { Swiper as SwiperType } from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Pagination } from "swiper/modules";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,8 @@ const isExternal = (url: string) => /^https?:\/\//i.test(url);
 export function BannerCarousel({ className }: BannerCarouselProps) {
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const swiperRef = useRef<SwiperType | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -46,13 +49,37 @@ export function BannerCarousel({ className }: BannerCarouselProps) {
     };
   }, []);
 
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const autoplay = swiperRef.current?.autoplay;
+        if (!autoplay) return;
+        if (entry.isIntersecting) {
+          autoplay.start();
+        } else {
+          autoplay.stop();
+        }
+      },
+      { threshold: 0.05 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [banners.length]);
+
   if (!loading && banners.length === 0) return null;
 //el banner tiene que ocupar todo el ancho, y tener una altura fija, con object-cover para que se vea bien, y ser responsive, con un tamaño mayor en pantallas grandes. Tambien tiene que tener un borde redondeado y una sombra suave para darle un aspecto elegante.
   return (
-    <section className={cn("w-full ", className)}>
+    <section ref={sectionRef} className={cn("w-full ", className)}>
       <div className="container mx-auto px-4">
         <div className="relative">
           <Swiper
+            onSwiper={(swiper) => {
+              swiperRef.current = swiper;
+            }}
             slidesPerView={1}
             loop={banners.length > 1}
             autoplay={{ delay: 4500, disableOnInteraction: false }}

@@ -11,6 +11,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BRAND } from "@/lib/brand";
 import {
   formatCurrency,
   getOrderStatusLabel,
@@ -134,6 +135,8 @@ export function CheckoutSuccessClient() {
     ["CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED"].includes(order.status),
   );
   const modo = order?.paymentMethod === "MODO" ? order.modoPayment : undefined;
+  const payway =
+    order?.paymentMethod === "PAYWAY" ? order.paywayPayment : undefined;
   const pendingModo = Boolean(modo && order?.status === "PENDING");
   const canOpenModo =
     pendingModo &&
@@ -141,6 +144,8 @@ export function CheckoutSuccessClient() {
     ["PENDING", "STARTING", "OPEN"].includes(modo?.status ?? "");
   const cancelledModo =
     cancelled && (modo?.status === "REJECTED" || modo?.status === "EXPIRED");
+  const cancelledPayway =
+    cancelled && (payway?.status === "REJECTED" || payway?.status === "EXPIRED");
 
   async function openModo() {
     if (!order || openingPayment) return;
@@ -179,7 +184,7 @@ export function CheckoutSuccessClient() {
         ? "Consulta de pedido"
         : cancelled
           ? `Pedido ${getOrderStatusLabel(order.status).toLowerCase()}`
-          : modo?.status === "ACCEPTED"
+          : modo?.status === "ACCEPTED" || payway?.status === "APPROVED"
             ? "Pago confirmado"
             : "Pedido registrado";
   const description = loading
@@ -188,19 +193,26 @@ export function CheckoutSuccessClient() {
       ? error
       : !order
         ? "Abrí el pedido desde tu cuenta para consultar los detalles."
-        : modo?.status === "REVIEW"
-          ? "Estamos revisando el pago con MODO. Consultá el estado antes de volver a pagar."
-          : cancelledModo
-            ? modo?.status === "REJECTED"
-              ? "MODO rechazó el pago. Podés volver al checkout para intentarlo de nuevo."
-              : "El plazo para pagar con MODO venció. Podés volver al checkout para intentarlo de nuevo."
-            : cancelled
-              ? "Consultá los detalles del pedido en tu cuenta o contactanos para recibir ayuda."
-              : confirmed
-                ? "Podés seguir el estado del pedido desde tu cuenta."
-                : pendingModo
-                  ? "Estamos esperando la confirmación de MODO. Si ya pagaste, podés actualizar el estado en esta pantalla."
-                  : "Recibimos tu pedido con el pago pendiente. Contactanos con el número de pedido para coordinar el pago y la entrega.";
+        : payway?.status === "REVIEW"
+          ? "Estamos verificando tu pago con Payway. Consultá el estado antes de volver a pagar."
+          : cancelledPayway
+            ? payway?.statusMessage ||
+              (payway?.status === "REJECTED"
+                ? "Payway rechazó el pago con tarjeta. Podés volver al checkout para intentar con otro medio."
+                : "El plazo para completar el pago con tarjeta venció.")
+            : modo?.status === "REVIEW"
+              ? "Estamos revisando el pago con MODO. Consultá el estado antes de volver a pagar."
+              : cancelledModo
+                ? modo?.status === "REJECTED"
+                  ? "MODO rechazó el pago. Podés volver al checkout para intentarlo de nuevo."
+                  : "El plazo para pagar con MODO venció. Podés volver al checkout para intentarlo de nuevo."
+                : cancelled
+                  ? "Consultá los detalles del pedido en tu cuenta o contactanos para recibir ayuda."
+                  : confirmed
+                    ? "Podés seguir el estado del pedido desde tu cuenta."
+                    : pendingModo
+                      ? "Estamos esperando la confirmación de MODO. Si ya pagaste, podés actualizar el estado en esta pantalla."
+                      : "Recibimos tu pedido con el pago pendiente. Contactanos con el número de pedido para coordinar el pago y la entrega.";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-transparent px-4 py-12 text-foreground">
@@ -245,6 +257,37 @@ export function CheckoutSuccessClient() {
                   <span className="font-medium">{modo.installments}</span>
                 </div>
               )}
+              {payway?.status === "APPROVED" && (
+                <>
+                  {(payway.cardBrand || payway.lastFourDigits) && (
+                    <div className="flex justify-between gap-4">
+                      <span className="text-muted-foreground">Tarjeta:</span>
+                      <span className="font-medium">
+                        {[
+                          payway.cardBrand,
+                          payway.lastFourDigits
+                            ? `•••• ${payway.lastFourDigits}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                      </span>
+                    </div>
+                  )}
+                  {payway.installments !== null && (
+                    <div className="flex justify-between gap-4">
+                      <span className="text-muted-foreground">Cuotas:</span>
+                      <span className="font-medium">{payway.installments}</span>
+                    </div>
+                  )}
+                  {payway.ticket && (
+                    <div className="flex justify-between gap-4">
+                      <span className="text-muted-foreground">Comprobante:</span>
+                      <span className="font-medium">{payway.ticket}</span>
+                    </div>
+                  )}
+                </>
+              )}
               <div className="flex justify-between gap-4 border-t border-border/50 pt-2 font-semibold">
                 <span className="text-muted-foreground">Total:</span>
                 <span>{formatCurrency(order.total)}</span>
@@ -280,7 +323,7 @@ export function CheckoutSuccessClient() {
               {paymentError}
             </p>
           )}
-          {cancelledModo && (
+          {(cancelledModo || cancelledPayway) && (
             <Button
               asChild
               className="w-full btn-gold text-white cursor-pointer shadow-md"
@@ -328,10 +371,10 @@ export function CheckoutSuccessClient() {
           <p>¿Necesitás ayuda? Contactanos:</p>
           <p className="mt-1">
             <a
-              href="mailto:hola@moksha.com.ar"
+              href={`mailto:${BRAND.contactEmail}`}
               className="text-gold-600 hover:text-gold-700 dark:text-gold-400"
             >
-              hola@moksha.com.ar
+              {BRAND.contactEmail}
             </a>
             {" • "}
             <a

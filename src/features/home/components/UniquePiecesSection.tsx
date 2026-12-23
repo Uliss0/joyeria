@@ -88,15 +88,21 @@ export function UniquePiecesSection({ className }: UniquePiecesSectionProps) {
 
   return (
     <section id="piezas-unicas" className={cn("unique-pieces-section py-20 md:py-28 overflow-hidden", className)}>
-      {/* Background ambient radial glows */}
+      {/* Background ambient radial glows (soft multi-stop gradient without GPU blur-3xl filter) */}
       <div
-        className="absolute top-1/4 -left-32 w-96 h-96 rounded-full pointer-events-none opacity-25 blur-3xl transform-gpu"
-        style={{ background: "radial-gradient(circle, rgba(212,178,125,0.4) 0%, transparent 70%)" }}
+        className="absolute top-1/4 -left-32 w-[28rem] h-[28rem] rounded-full pointer-events-none opacity-35"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(212,178,125,0.28) 0%, rgba(212,178,125,0.10) 38%, transparent 72%)",
+        }}
         aria-hidden="true"
       />
       <div
-        className="absolute bottom-10 -right-32 w-[30rem] h-[30rem] rounded-full pointer-events-none opacity-20 blur-3xl transform-gpu"
-        style={{ background: "radial-gradient(circle, rgba(164,122,74,0.35) 0%, transparent 70%)" }}
+        className="absolute bottom-10 -right-32 w-[34rem] h-[34rem] rounded-full pointer-events-none opacity-30"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(164,122,74,0.25) 0%, rgba(164,122,74,0.08) 40%, transparent 72%)",
+        }}
         aria-hidden="true"
       />
 
@@ -115,10 +121,10 @@ export function UniquePiecesSection({ className }: UniquePiecesSectionProps) {
           </motion.div>*/}
 
           <motion.h2
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 14 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7, delay: 0.1 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{ duration: 0.45 }}
             className="text-3xl md:text-5xl lg:text-6xl font-serif font-light text-foreground mb-5 leading-tight"
           >
             Piezas Únicas 
@@ -138,11 +144,11 @@ export function UniquePiecesSection({ className }: UniquePiecesSectionProps) {
 
         {/* Hero Showcase Card */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8, delay: 0.2 }}
-          className="unique-pieces-card relative rounded-3xl overflow-hidden backdrop-blur-xl"
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          className="unique-pieces-card relative rounded-3xl overflow-hidden"
         >
           {/* Subtle gold border highlight */}
           <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-gold-500/60 to-transparent" />
@@ -154,7 +160,6 @@ export function UniquePiecesSection({ className }: UniquePiecesSectionProps) {
                 src={mainImageUrl}
                 alt={featured.name}
                 fill
-                priority
                 className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
                 sizes="(max-width: 1024px) 100vw, 60vw"
               />
@@ -167,7 +172,7 @@ export function UniquePiecesSection({ className }: UniquePiecesSectionProps) {
                 <span className="px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-gold-600 text-white shadow-lg border border-gold-400/30">
                   Edición 1 / 1
                 </span>
-                <span className="px-3 py-1 rounded-full text-xs font-medium bg-black/65 backdrop-blur-md text-amber-200 border border-white/10">
+                <span className="px-3 py-1 rounded-full text-xs font-medium bg-black/80 text-amber-200 border border-white/15">
                   Certificado Gemológico
                 </span>
               </div>

@@ -20,10 +20,17 @@ interface PaymentStepProps {
   onBack: () => void;
   canContinue?: boolean;
   modoEnabled?: boolean;
+  paywayEnabled?: boolean;
+  paywayInstallments?: number[];
   className?: string;
 }
 
 const paymentChoices = [
+  {
+    value: "PAYWAY",
+    description: "Pagá online con tarjeta de crédito o débito de forma segura.",
+    icon: CreditCard,
+  },
   {
     value: "MODO",
     description: "Pagá con tarjeta desde MODO o la app de tu banco.",
@@ -53,11 +60,16 @@ export function PaymentStep({
   onBack,
   canContinue = true,
   modoEnabled = false,
+  paywayEnabled = false,
+  paywayInstallments,
   className,
 }: PaymentStepProps) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodValue>(
     initialData?.paymentMethod ?? "TRANSFERENCIA",
   );
+  const maxInstallments = paywayInstallments?.length
+    ? Math.max(...paywayInstallments)
+    : 1;
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!canContinue) return;
@@ -78,10 +90,18 @@ export function PaymentStep({
           </legend>
           <div className="grid gap-4 md:grid-cols-2">
             {paymentChoices
-              .filter((choice) => choice.value !== "MODO" || modoEnabled)
+              .filter(
+                (choice) =>
+                  (choice.value !== "MODO" || modoEnabled) &&
+                  (choice.value !== "PAYWAY" || paywayEnabled),
+              )
               .map((choice) => {
                 const Icon = choice.icon;
                 const isSelected = paymentMethod === choice.value;
+                const description =
+                  choice.value === "PAYWAY" && maxInstallments > 1
+                    ? `Pagá online con tarjeta en hasta ${maxInstallments} cuotas sin interés.`
+                    : choice.description;
 
                 return (
                   <label key={choice.value} className="relative">
@@ -110,7 +130,7 @@ export function PaymentStep({
                             {PAYMENT_METHOD_LABELS[choice.value]}
                           </div>
                           <div className="text-sm leading-5 text-muted-foreground font-sans">
-                            {choice.description}
+                            {description}
                           </div>
                         </div>
                       </div>
@@ -126,14 +146,18 @@ export function PaymentStep({
             <Shield className="mt-0.5 h-5 w-5 flex-shrink-0 text-gold-600 dark:text-gold-400" />
             <div className="space-y-2">
               <h4 className="font-medium text-foreground">
-                {paymentMethod === "MODO"
-                  ? "Pago online con MODO"
-                  : "Pago pendiente de coordinación"}
+                {paymentMethod === "PAYWAY"
+                  ? "Pago seguro con tarjeta vía Payway"
+                  : paymentMethod === "MODO"
+                    ? "Pago online con MODO"
+                    : "Pago pendiente de coordinación"}
               </h4>
               <p className="text-sm text-muted-foreground font-sans leading-relaxed">
-                {paymentMethod === "MODO"
-                  ? "MODO te mostrará el código QR o abrirá la app en tu celular. Vas a poder elegir las cuotas disponibles para tu tarjeta."
-                  : "Al confirmar, registramos tu pedido con el pago pendiente. Contactanos con el número de pedido para coordinar el pago y la entrega."}
+                {paymentMethod === "PAYWAY"
+                  ? "Ingresarás los datos de tu tarjeta en el próximo paso. La validación se realiza de forma cifrada directo con Payway sin almacenar datos sensibles en MOKSHA."
+                  : paymentMethod === "MODO"
+                    ? "MODO te mostrará el código QR o abrirá la app en tu celular. Vas a poder elegir las cuotas disponibles para tu tarjeta."
+                    : "Al confirmar, registramos tu pedido con el pago pendiente. Contactanos con el número de pedido para coordinar el pago y la entrega."}
               </p>
             </div>
           </div>

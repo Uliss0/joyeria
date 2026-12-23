@@ -14,11 +14,23 @@ vi.mock("@/lib/prisma", () => ({ prisma: {
 
 import { GET, POST } from "./route";
 
-type Row = { method: string | null; status: string; total: number; createdAt: Date; modo?: { status: string; environment: string } };
+type Row = {
+  method: string | null;
+  status: string;
+  total: number;
+  createdAt: Date;
+  modo?: { status: string; environment: string };
+  payway?: { status: string; environment: string };
+};
 type Filter = {
   status?: { notIn: string[] };
   createdAt?: { gte: Date; lte: Date };
-  OR?: Array<{ paymentMethod?: string | null | { not: string }; modoPayment?: { is: NonNullable<Row["modo"]> } }>;
+  AND?: Filter[];
+  OR?: Array<{
+    paymentMethod?: string | null | { not: string };
+    modoPayment?: { is: NonNullable<Row["modo"]> };
+    paywayPayment?: { is: NonNullable<Row["payway"]> };
+  }>;
 };
 let rows: Row[];
 
@@ -27,9 +39,12 @@ let rows: Row[];
 function matches(row: Row, where: Filter): boolean {
   if (where.status?.notIn.includes(row.status)) return false;
   if (where.createdAt && (row.createdAt < where.createdAt.gte || row.createdAt > where.createdAt.lte)) return false;
+  if (where.AND && !where.AND.every((clause) => matches(row, clause))) return false;
   if (where.OR && !where.OR.some((branch) => {
     if (branch.modoPayment) return row.modo?.status === branch.modoPayment.is.status &&
       row.modo?.environment === branch.modoPayment.is.environment;
+    if (branch.paywayPayment) return row.payway?.status === branch.paywayPayment.is.status &&
+      row.payway?.environment === branch.paywayPayment.is.environment;
     if (branch.paymentMethod && typeof branch.paymentMethod === "object") {
       return row.method !== null && row.method !== branch.paymentMethod.not;
     }
@@ -51,6 +66,8 @@ beforeEach(() => {
     { method: null, status: "PENDING", total: 20, createdAt: date },
     { method: "MODO", status: "PENDING", total: 500, createdAt: date, modo: { status: "OPEN", environment: "production" } },
     { method: "MODO", status: "CONFIRMED", total: 1000, createdAt: date, modo: { status: "ACCEPTED", environment: "preprod" } },
+    { method: "PAYWAY", status: "PENDING", total: 600, createdAt: date, payway: { status: "PENDING", environment: "production" } },
+    { method: "PAYWAY", status: "CONFIRMED", total: 1200, createdAt: date, payway: { status: "APPROVED", environment: "sandbox" } },
   ];
   mocks.aggregate.mockImplementation(async ({ where }: { where: Filter }) => {
     const eligible = rows.filter((row) => matches(row, where));

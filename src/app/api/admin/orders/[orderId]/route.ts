@@ -98,6 +98,7 @@ export async function PATCH(
           status: true,
           paymentMethod: true,
           modoPayment: { select: { status: true, environment: true } },
+          paywayPayment: { select: { status: true, environment: true } },
           trackingNumber: true,
           shippedAt: true,
           deliveredAt: true,
@@ -114,6 +115,14 @@ export async function PATCH(
           status === "PENDING")
       ) {
         throw new AdminOrderError("El estado de este pedido depende de la confirmación de MODO.", 409);
+      }
+      if (
+        current.paymentMethod === "PAYWAY" &&
+        (current.paywayPayment?.status !== "APPROVED" ||
+          current.paywayPayment.environment !== "production" ||
+          status === "PENDING")
+      ) {
+        throw new AdminOrderError("El estado de este pedido depende de la confirmación de Payway.", 409);
       }
       if (
         current.shippingImport &&

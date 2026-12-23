@@ -19,7 +19,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['DM Sans', 'sans-serif'],
+        sans: ['var(--font-montserrat)', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['var(--font-lora)', 'Georgia', 'Cambria', '"Times New Roman"', 'serif'],
       },
       colors: {
         border: "hsl(var(--border))",

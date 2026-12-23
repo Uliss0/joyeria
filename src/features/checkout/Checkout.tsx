@@ -12,6 +12,7 @@ import {
 } from "@/shared/store/cartStore";
 import type { ShippingMethod } from "@/lib/checkout-pricing";
 import { PAYMENT_METHOD_OPTIONS } from "@/lib/orders";
+import type { PaywayPublicCheckoutConfig } from "@/lib/payments/payway-cards";
 import { CheckoutSteps } from "./components/CheckoutSteps";
 import { OrderSummary } from "./components/OrderSummary";
 import { PaymentStep } from "./steps/PaymentStep";
@@ -63,10 +64,12 @@ export default function Checkout({
   customerId,
   shippingWorkflow,
   modoEnabled = false,
+  paywayConfig = null,
 }: {
   customerId?: string;
   shippingWorkflow?: "api" | "micorreo_csv";
   modoEnabled?: boolean;
+  paywayConfig?: PaywayPublicCheckoutConfig | null;
 }) {
   const [currentStep, setCurrentStep] = useState("shipping");
   const [shippingMethod, setShippingMethod] =
@@ -121,7 +124,8 @@ export default function Checkout({
         const method = saved.payment?.paymentMethod;
         const payment =
           PAYMENT_METHOD_OPTIONS.includes(method) &&
-          (method !== "MODO" || modoEnabled)
+          (method !== "MODO" || modoEnabled) &&
+          (method !== "PAYWAY" || Boolean(paywayConfig))
             ? ({ paymentMethod: saved.payment.paymentMethod } as PaymentInfo)
             : null;
         setCheckoutData({ shipping, payment });
@@ -152,7 +156,7 @@ export default function Checkout({
       // A blocked or invalid draft never prevents starting a new checkout.
     }
     setDraftReady(true);
-  }, [customerId, modoEnabled]);
+  }, [customerId, modoEnabled, paywayConfig]);
 
   useEffect(() => {
     if (!draftReady || !customerId || completedRef.current) return;
@@ -259,6 +263,8 @@ export default function Checkout({
             />
             <PaymentStep
               modoEnabled={modoEnabled}
+              paywayEnabled={Boolean(paywayConfig)}
+              paywayInstallments={paywayConfig?.installments}
               initialData={checkoutData.payment || undefined}
               onNext={handlePaymentNext}
               onBack={handleBack}
@@ -280,6 +286,7 @@ export default function Checkout({
             quoteLoading={shippingQuote.loading}
             quoteError={shippingQuote.error}
             onQuoteRetry={shippingQuote.retry}
+            paywayConfig={paywayConfig}
             onComplete={handleReviewComplete}
             onBack={handleBack}
           />

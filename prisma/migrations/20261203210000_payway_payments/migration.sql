@@ -1,0 +1,23 @@
+CREATE TABLE `payway_payments` (
+  `orderId` VARCHAR(191) NOT NULL,
+  `environment` VARCHAR(12) NOT NULL,
+  `status` ENUM('PENDING', 'PROCESSING', 'APPROVED', 'REJECTED', 'EXPIRED', 'REVIEW') NOT NULL DEFAULT 'PENDING',
+  `siteTransactionId` VARCHAR(40) NOT NULL,
+  `paywayPaymentId` VARCHAR(64) NULL,
+  `paymentMethodId` INTEGER NULL,
+  `cardBrand` VARCHAR(40) NULL,
+  `bin` VARCHAR(8) NULL,
+  `lastFourDigits` VARCHAR(4) NULL,
+  `installments` INTEGER NULL,
+  `paidAmount` DECIMAL(65, 30) NULL,
+  `ticket` VARCHAR(64) NULL,
+  `authorizationCode` VARCHAR(64) NULL,
+  `statusMessage` VARCHAR(191) NULL,
+  `expiresAt` DATETIME(3) NOT NULL,
+  `updatedAt` DATETIME(3) NOT NULL,
+  UNIQUE INDEX `payway_payments_siteTransactionId_key` (`siteTransactionId`),
+  UNIQUE INDEX `payway_payments_paywayPaymentId_key` (`paywayPaymentId`),
+  INDEX `payway_payments_environment_status_expiresAt_idx` (`environment`, `status`, `expiresAt`),
+  PRIMARY KEY (`orderId`),
+  CONSTRAINT `payway_payments_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `orders`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

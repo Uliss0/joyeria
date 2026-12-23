@@ -8,6 +8,8 @@ export async function GET(req: Request) {
     const featured = url.searchParams.get('featured');
     const limit = parseInt(url.searchParams.get('limit') || '0', 10) || undefined;
     const category = url.searchParams.get('category') || undefined;
+    const categoriesParam = url.searchParams.get('categories') || undefined;
+    const tagsParam = url.searchParams.get('tags') || undefined;
     const sort = url.searchParams.get('sort') || undefined; // e.g., "price-asc", "price-desc", "newest"
 
     const where: any = { isActive: true };
@@ -21,7 +23,34 @@ export async function GET(req: Request) {
     }
 
     if (featured === 'true') where.isFeatured = true;
-    if (category) where.category = { slug: category };
+    if (category) {
+      where.category = { slug: category };
+    } else if (categoriesParam) {
+      const slugs = categoriesParam
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => /^[a-z0-9-]+$/.test(s))
+        .slice(0, 10);
+      if (slugs.length > 0) {
+        where.category = { slug: { in: slugs } };
+      }
+    }
+    if (tagsParam) {
+      const tagSlugs = tagsParam
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => /^[a-z0-9-]+$/.test(s))
+        .slice(0, 10);
+      if (tagSlugs.length > 0) {
+        where.producttoproducttag = {
+          some: {
+            product_tags: {
+              slug: { in: tagSlugs },
+            },
+          },
+        };
+      }
+    }
 
     const orderBy: any = [];
     if (sort === 'price-asc') orderBy.push({ price: 'asc' });
@@ -29,21 +58,26 @@ export async function GET(req: Request) {
     else if (sort === 'newest') orderBy.push({ createdAt: 'desc' });
     else orderBy.push({ isFeatured: 'desc' }, { createdAt: 'desc' });
 
-    const products = await prisma.product.findMany({
-      where,
-      take: limit,
-      orderBy,
-      include: {
-        images: true,
-        variants: true,
-        producttoproducttag: {
-          include: {
-            product_tags: true,
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        take: limit,
+        orderBy,
+        include: {
+          images: {
+            orderBy: [{ isMain: 'desc' }, { order: 'asc' }],
           },
+          variants: true,
+          producttoproducttag: {
+            include: {
+              product_tags: true,
+            },
+          },
+          category: true,
         },
-        category: true,
-      },
-    });
+      }),
+      prisma.product.count({ where }),
+    ]);
 
     const ratingMap = new Map<string, { average: number; count: number }>();
     if (products.length > 0) {
@@ -92,7 +126,10 @@ export async function GET(req: Request) {
       createdAt: p.createdAt?.toISOString(),
     }));
 
-    return NextResponse.json({ products: mapped });
+    return NextResponse.json(
+      { products: mapped, total },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch (err) {
     console.error('GET /api/products error', err);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

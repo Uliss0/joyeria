@@ -180,6 +180,7 @@ function CollectionContent() {
     const coreCategories = [
       { value: "anillos", label: "Anillos" },
       { value: "collares", label: "Collares" },
+      { value: "dijes", label: "Dijes" },
       { value: "pulseras", label: "Pulseras" },
       { value: "aros", label: "Aros" },
       { value: "relojes", label: "Relojes" },

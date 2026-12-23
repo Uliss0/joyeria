@@ -177,11 +177,13 @@ describe("order email outbox", () => {
     );
     expect(payload.html).toContain("&lt;script&gt;");
     expect(payload.html).not.toContain("<script>");
+    expect(payload.html).toContain("MOKSHA");
+    expect(payload.html).toContain("Seguimiento Correo Argentino");
     expect(payload.html).toContain(
-      '<a href="https://shop.example.test/cuenta/pedidos/order-1">',
+      'href="https://shop.example.test/cuenta/pedidos/order-1"',
     );
     expect(payload.html).toContain(
-      '<a href="https://www.correoargentino.com.ar/seguimiento-de-envios">',
+      'href="https://www.correoargentino.com.ar/seguimiento-de-envios"',
     );
     tx.orderNotification.findUnique.mockResolvedValue({ id: "notice-1" });
     await enqueueOrderNotification(
@@ -534,8 +536,12 @@ describe("order email outbox", () => {
     expect(notification.payload.text).toContain("EN DISTRIBUCIÓN <actual>");
     expect(notification.payload.text).not.toContain("ANTERIOR");
     expect(notification.payload.html).toContain("&lt;actual&gt;");
+    expect(notification.payload.html).toContain("MOKSHA");
     expect(notification.payload.html).toContain(
-      '<a href="https://shop.example.test/cuenta/pedidos/order-1">',
+      'href="https://shop.example.test/cuenta/pedidos/order-1"',
+    );
+    expect(notification.payload.html).toContain(
+      'href="https://www.correoargentino.com.ar/seguimiento-de-envios"',
     );
     tx.orderNotification.findUnique.mockResolvedValue({ id: "notice-1" });
     await enqueueTrackingNotification(

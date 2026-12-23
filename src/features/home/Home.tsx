@@ -14,6 +14,7 @@ const TestimonialsSection = dynamic(() => import("./components/TestimonialsSecti
 import { UniquePiecesSection } from "./components/UniquePiecesSection";
 import { WatchesSection } from "./components/WatchesSection";
 import { CategoriesShowcase } from "./components/CategoriesShowcase";
+import { CuratedAtelierSection } from "./components/CuratedAtelierSection";
 
 // Definición de la interfaz Product (copiada de ProductGrid para asegurar compatibilidad)
 interface Product {
@@ -74,7 +75,7 @@ export default function Home() {
     const fetchNewest = async () => {
       setLoading(true);
       try {
-        const res = await fetch('/api/products?sort=newest&limit=6');
+        const res = await fetch('/api/products?sort=newest&limit=6', { cache: 'no-store' });
         if (!res.ok) throw new Error('Failed to fetch newest products');
         const data = await res.json();
         if (mounted) {
@@ -172,6 +173,9 @@ export default function Home() {
       />
       {/* Banner carousel*/} 
       <BannerCarousel className="py-10" />
+
+      {/* Curated Atelier Module - Collares, Dijes y Aros */}
+      <CuratedAtelierSection />
       
       {/* Unique Pieces Showcase Section - Alta Joyería 1 de 1 */}
       <UniquePiecesSection />

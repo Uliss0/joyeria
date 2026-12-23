@@ -14,6 +14,12 @@ import {
   newModoPayment,
   startModoPayment,
 } from "@/lib/payments/modo-orders";
+import { getEnabledPaywayConfig } from "@/lib/payments/payway-client";
+import {
+  newPaywayPayment,
+  PAYWAY_MAXIMUM,
+  PAYWAY_MINIMUM,
+} from "@/lib/payments/payway-orders";
 import { resolveShippingQuote } from "@/lib/shipping/quote";
 import { normalizePostalCode, ShippingError } from "@/lib/shipping/settings";
 import { provinceCode } from "@/lib/shipping/bulk-export";
@@ -200,6 +206,12 @@ export async function POST(req: Request) {
     const modo = method === "MODO" ? getEnabledModoConfig() : null;
     if (method === "MODO" && !modo)
       throw new CheckoutError("MODO no está disponible en este momento.", 503);
+    const payway = method === "PAYWAY" ? getEnabledPaywayConfig() : null;
+    if (method === "PAYWAY" && !payway)
+      throw new CheckoutError(
+        "El pago con tarjeta Payway no está disponible en este momento.",
+        503,
+      );
     const requiredShipping = [
       "firstName",
       "lastName",
@@ -529,6 +541,13 @@ export async function POST(req: Request) {
         "El importe del pedido está fuera de los límites de MODO.",
       );
     if (
+      payway &&
+      (total.lessThan(PAYWAY_MINIMUM) || total.greaterThan(PAYWAY_MAXIMUM))
+    )
+      throw new CheckoutError(
+        "El importe del pedido está fuera de los límites de Payway.",
+      );
+    if (
       body.expectedTotal !== undefined &&
       !total.equals(new Prisma.Decimal(body.expectedTotal))
     ) {
@@ -638,6 +657,9 @@ export async function POST(req: Request) {
           paymentMethod: method,
           paymentId: null,
           ...(modo ? { modoPayment: { create: newModoPayment(modo) } } : {}),
+          ...(payway
+            ? { paywayPayment: { create: newPaywayPayment(payway) } }
+            : {}),
           checkoutKey: replay!.key,
           checkoutRequestHash: replay!.requestHash,
           contactEmail: shipping.email.trim(),
@@ -673,7 +695,9 @@ export async function POST(req: Request) {
           },
         },
       });
-      if (modo?.environment !== "preprod") {
+      // Online instant payment methods (MODO & Payway) send their first email
+      // only once payment is actually CONFIRMED (not before paying).
+      if (method !== "MODO" && method !== "PAYWAY") {
         await enqueueOrderNotification(
           tx,
           order.id,

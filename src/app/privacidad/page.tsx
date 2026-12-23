@@ -1,3 +1,5 @@
+import { BRAND } from '@/lib/brand'
+
 export const metadata = {
   title: 'Privacidad - MOKSHA',
   description: 'Política de privacidad de MOKSHA: cómo recopilamos, usamos y protegemos tus datos personales.'
@@ -26,7 +28,7 @@ export default function PrivacidadPage() {
       <p className="text-gray-700">Utilizamos cookies para mejorar el sitio y proveedores externos para pagos y envío. Consulta nuestra política de cookies para más detalles.</p>
 
       <h2 className="text-lg font-semibold mt-6 mb-2">Tus derechos</h2>
-      <p className="text-gray-700">Podés solicitar acceso, rectificación o eliminación de tus datos contactándonos en <strong>hola@moksha.com.ar</strong>.</p>
+      <p className="text-gray-700">Podés solicitar acceso, rectificación o eliminación de tus datos contactándonos en <a href={`mailto:${BRAND.contactEmail}`} className="font-semibold underline">{BRAND.contactEmail}</a>.</p>
 
       <p className="text-sm text-gray-500 mt-6">Actualizado: Enero 2026</p>
     </main>

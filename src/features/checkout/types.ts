@@ -46,6 +46,15 @@ export interface CheckoutOrderResponse {
     installments: number | null;
     paidAmount?: number | null;
   };
+  paywayPayment?: {
+    status: string;
+    cardBrand?: string | null;
+    lastFourDigits?: string | null;
+    installments: number | null;
+    paidAmount?: number | null;
+    ticket?: string | null;
+    statusMessage?: string | null;
+  };
   contactEmail?: string | null;
   shippingMethod?: "standard" | "express" | null;
   trackingNumber: string | null;

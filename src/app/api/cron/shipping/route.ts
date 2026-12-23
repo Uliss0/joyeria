@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getModoConfig } from "@/lib/payments/modo-client";
 import { reconcileDueModoPayments } from "@/lib/payments/modo-orders";
+import { getPaywayConfig } from "@/lib/payments/payway-client";
+import { reconcileDuePaywayPayments } from "@/lib/payments/payway-orders";
 import {
   isAuthorizedShippingCron,
   runShippingAutomation,
@@ -18,16 +20,25 @@ async function synchronize(req: Request) {
     );
   try {
     const rawLimit = new URL(req.url).searchParams.get("limit");
-    const config = getModoConfig();
-    const [result, modo] = await Promise.all([
-      runShippingAutomation({
-        limit: rawLimit === null ? undefined : Number(rawLimit),
-      }),
-      config ? reconcileDueModoPayments(config) : null,
+    const modoConfig = getModoConfig();
+    const paywayConfig = getPaywayConfig();
+    // Reconcile pending/uncertain online payments first so newly confirmed orders
+    // immediately get their confirmation email & MiCorreo import in this same pass.
+    const [modo, payway] = await Promise.all([
+      modoConfig ? reconcileDueModoPayments(modoConfig) : null,
+      paywayConfig ? reconcileDuePaywayPayments(paywayConfig) : null,
     ]);
-    return NextResponse.json(modo ? { ...result, modo } : result, {
-      headers: { "Cache-Control": "no-store" },
+    const result = await runShippingAutomation({
+      limit: rawLimit === null ? undefined : Number(rawLimit),
     });
+    return NextResponse.json(
+      {
+        ...result,
+        ...(modo ? { modo } : {}),
+        ...(payway ? { payway } : {}),
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch {
     return NextResponse.json(
       {

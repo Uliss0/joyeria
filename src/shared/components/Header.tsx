@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ShoppingBag, User, Menu, X, LogOut, Settings, User as UserIcon, ArrowRight, Minus, Plus, Sun, Moon } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
@@ -297,21 +297,23 @@ const Header = () => {
     }
   };
   
-  // Preload dropdown images for faster display
-  useEffect(() => {
+  // Lazily preload dropdown images on first hover instead of downloading ~6.8MB on every page load
+  const hasPreloadedDropdownImagesRef = useRef(false);
+  const preloadDropdownImages = () => {
+    if (hasPreloadedDropdownImagesRef.current) return;
+    hasPreloadedDropdownImagesRef.current = true;
     const imagesToPreload = [
-      "/rings-collection\.webp",
-      "/earrings-collection\.webp", 
-      "/arcus-bracelet\.webp",
-      "/span-bracelet\.webp",
-      "/founders\.webp"
+      "/rings-collection.webp",
+      "/earrings-collection.webp",
+      "/arcus-bracelet.webp",
+      "/span-bracelet.webp",
+      "/founders.webp",
     ];
-    
-    imagesToPreload.forEach(src => {
+    imagesToPreload.forEach((src) => {
       const img = new Image();
       img.src = src;
     });
-  }, []);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -357,7 +359,8 @@ const Header = () => {
       href: "/coleccion",
       submenuItems: [
         "Anillos",
-        "Collares", 
+        "Collares",
+        "Dijes",
         "Aros",
         "Pulseras",
         "Relojes",
@@ -402,7 +405,7 @@ const Header = () => {
     <nav 
       // Punto 1: Sticky top-0
       // Punto 3: Border blanco (border-white/95) igual que el texto
-      className="sticky top-0 z-50 bg-[#222428] text-white/95 backdrop-blur-md border-b border-white/95 shadow-sm transform-gpu transition-[background-color,border-color,box-shadow] duration-200"
+      className="sticky top-0 z-50 bg-[#222428] text-white/95 border-b border-white/95 shadow-sm transition-[background-color,border-color,box-shadow] duration-200"
     >
       
       {/* Punto 2: Layout Grid para móvil para evitar superposición Cart/Logo */}
@@ -435,7 +438,10 @@ const Header = () => {
             <div
               key={item.name}
               className="relative"
-              onMouseEnter={() => setActiveDropdown(item.name)}
+              onMouseEnter={() => {
+                preloadDropdownImages();
+                setActiveDropdown(item.name);
+              }}
               onMouseLeave={() => setActiveDropdown(null)}
             >
               <Link

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 interface InstagramFeedSectionProps {
@@ -70,8 +70,32 @@ export function InstagramFeedSection({ className }: InstagramFeedSectionProps) {
   const [status, setStatus] = useState<"loading" | "success" | "error">(
     "loading"
   );
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setShouldLoad(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "400px 0px" }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!shouldLoad) return;
     let active = true;
 
     const run = async () => {
@@ -113,10 +137,10 @@ export function InstagramFeedSection({ className }: InstagramFeedSectionProps) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [shouldLoad]);
 
   return (
-    <section className={`bg-transparent ${className ?? ''}`}>
+    <section ref={sectionRef} className={`bg-transparent ${className ?? ''}`}>
       <div className="container mx-auto px-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

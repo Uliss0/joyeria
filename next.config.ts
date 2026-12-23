@@ -71,46 +71,51 @@ const nextConfig = {
   value: `
     default-src 'self';
 
-    script-src 
-      'self' 
-      'unsafe-inline' 
+    script-src
+      'self'
+      'unsafe-inline'
       'unsafe-eval'
       https://www.googletagmanager.com
       https://www.google-analytics.com
-      https://sdk.mercadopago.com
       https://www.instagram.com
       http://localhost:3000
       https://www.google.com;
 
-    style-src 
-      'self' 
-      'unsafe-inline'
-      https://fonts.googleapis.com;
+    style-src
+      'self'
+      'unsafe-inline';
 
-    img-src 
-      'self' 
-      data: 
+    font-src
+      'self'
+      data:;
+
+    img-src
+      'self'
+      data:
       https://res.cloudinary.com
       https://www.google-analytics.com
       https://*.cdninstagram.com
       https://*.googleusercontent.com
       https://*.fbcdn.net;
 
-
-      connect-src 
+    connect-src
       'self'
       ws://127.0.0.1:*
       ws://localhost:*
       wss:
-      https://api.mercadopago.com
+      https://developers.decidir.com
+      https://live.decidir.com
+      https://developers-ventasonline.payway.com.ar
+      https://ventasonline.payway.com.ar
+      https://api-sandbox.payway.com.ar
+      https://api.payway.com.ar
       https://www.google-analytics.com
       https://*.googleapis.com
       https://www.instagram.com
       https://www.google.com
       http://localhost:3000;
 
-    frame-src 
-      https://www.mercadopago.com
+    frame-src
       https://accounts.google.com
       https://www.instagram.com
       https://www.google.com
@@ -120,13 +125,11 @@ const nextConfig = {
     media-src
       'self'
       https://*.cdninstagram.com;
-      
-      
 
     object-src 'none';
     base-uri 'self';
-    form-action 'self' https://www.mercadopago.com;
-  `.replace(/\n/g, ''),
+    form-action 'self';
+  `.replace(/\s+/g, ' ').trim(),
         },
       ],
     },

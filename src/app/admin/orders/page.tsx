@@ -66,6 +66,15 @@ type AdminOrdersResponse = {
     notifications: Array<{ id: string; type: string; status: string; attempts: number; lastError: string | null; sentAt: string | null }>;
     paymentMethod: string | null;
     modoPayment?: { status: string; environment: string; installments: number | null; transactionId: string | null } | null;
+    paywayPayment?: {
+      status: string;
+      environment: string;
+      cardBrand: string | null;
+      lastFourDigits: string | null;
+      installments: number | null;
+      paywayPaymentId: string | null;
+      ticket: string | null;
+    } | null;
     trackingNumber: string | null;
     shippedAt: string | null;
     deliveredAt: string | null;
@@ -726,6 +735,22 @@ export default function AdminOrdersPage() {
                         } as Record<string, string>)[selectedOrder.modoPayment.status] ?? "Pago pendiente"}
                         {selectedOrder.modoPayment.installments ? ` · Cuotas: ${selectedOrder.modoPayment.installments}` : ""}
                         {selectedOrder.modoPayment.transactionId ? ` · Operación: ${selectedOrder.modoPayment.transactionId}` : ""}
+                      </p>
+                    )}
+                    {selectedOrder.paywayPayment && (
+                      <p className="text-sm text-stone-300">
+                        Payway{selectedOrder.paywayPayment.environment === "sandbox" ? " (sandbox)" : ""} · {({
+                          APPROVED: "Pago aprobado",
+                          REJECTED: "Pago rechazado",
+                          EXPIRED: "Pago vencido",
+                          REVIEW: "Pago en revisión",
+                          PROCESSING: "Procesando pago",
+                        } as Record<string, string>)[selectedOrder.paywayPayment.status] ?? "Pago pendiente"}
+                        {selectedOrder.paywayPayment.cardBrand ? ` · ${selectedOrder.paywayPayment.cardBrand}` : ""}
+                        {selectedOrder.paywayPayment.lastFourDigits ? ` •••• ${selectedOrder.paywayPayment.lastFourDigits}` : ""}
+                        {selectedOrder.paywayPayment.installments ? ` · ${selectedOrder.paywayPayment.installments} cuota${selectedOrder.paywayPayment.installments > 1 ? "s" : ""}` : ""}
+                        {selectedOrder.paywayPayment.paywayPaymentId ? ` · ID: ${selectedOrder.paywayPayment.paywayPaymentId}` : ""}
+                        {selectedOrder.paywayPayment.ticket ? ` · Ticket: ${selectedOrder.paywayPayment.ticket}` : ""}
                       </p>
                     )}
                     {selectedOrder.trackingNumber ? (

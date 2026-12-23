@@ -11,6 +11,7 @@ export const ORDER_STATUS_OPTIONS = [
 export type OrderStatusValue = (typeof ORDER_STATUS_OPTIONS)[number];
 
 export const PAYMENT_METHOD_OPTIONS = [
+  "PAYWAY",
   "MODO",
   "MERCADO_PAGO",
   "TRANSFERENCIA",
@@ -33,6 +34,7 @@ export const PAYMENT_METHOD_LABELS: Record<
   PaymentMethodValue | "TARJETA",
   string
 > = {
+  PAYWAY: "Tarjeta de crédito o débito (Payway)",
   MODO: "MODO",
   MERCADO_PAGO: "Mercado Pago",
   TRANSFERENCIA: "Transferencia bancaria",

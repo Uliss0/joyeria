@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Watch, Compass, ArrowRight, Award, Layers } from "lucide-react";
+import { ArrowRight, ShieldCheck, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ProductCarousel } from "@/shared/components/ProductCarousel";
@@ -19,6 +19,7 @@ interface Product {
   description?: string;
   shortDescription?: string;
   material?: string;
+  gender?: string;
   images: Array<{
     url: string;
     alt: string;
@@ -39,10 +40,29 @@ interface WatchesSectionProps {
   className?: string;
 }
 
+const FALLBACK_WATCH: Product = {
+  id: "editorial-watch-1",
+  name: "Colección de Relojería MOKSHA",
+  slug: "",
+  price: 0,
+  material: "Acero Noble & Acabados Seleccionados",
+  shortDescription:
+    "Relojes elegidos por su sobriedad, precisión y presencia atemporal. Descubrí las piezas disponibles en nuestro catálogo.",
+  images: [
+    {
+      url: "/reloj-cronografo.jpg",
+      alt: "Relojería MOKSHA",
+      isMain: true,
+    },
+  ],
+  category: { name: "Relojes", slug: "relojes" },
+  tags: [{ name: "Selección MOKSHA" }],
+};
+
 export function WatchesSection({ className }: WatchesSectionProps) {
   const [watchProducts, setWatchProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeDimension, setActiveDimension] = useState<"movimiento" | "malla" | "estatus">("movimiento");
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -55,6 +75,7 @@ export function WatchesSection({ className }: WatchesSectionProps) {
           const data = await res.json();
           if (mounted && data?.products && data.products.length > 0) {
             setWatchProducts(data.products);
+            setActiveImageIdx(0);
             return;
           }
         }
@@ -71,29 +92,47 @@ export function WatchesSection({ className }: WatchesSectionProps) {
     };
   }, []);
 
-  const featuredWatch = watchProducts[0] || {
-    id: "editorial-watch-1",
-    name: "Cronógrafo Suizo Heritage Black Edition",
-    slug: "cronografo-suizo-heritage",
-    price: 485000,
-    compareAtPrice: 560000,
-    material: "Acero Noble 316L & Cerámica",
-    shortDescription:
-      "Cronógrafo suizo de precisión, bisel cerámico y malla milanesa de acero noble 316L. Hermeticidad 10 ATM.",
-    images: [
-      { url: "https://res.cloudinary.com/dnyv5z9ug/image/upload/v1791980773/mgeridb4nqw6chjuj4ch.jpg", alt: "Cronógrafo Suizo Heritage", isMain: true },
-      { url: "https://res.cloudinary.com/dnyv5z9ug/image/upload/v1791980774/ogmmabfiiguiynifvfau.jpg", alt: "Detalle maquinaria", isMain: false },
-    ],
-    category: { name: "Relojes", slug: "relojes" },
-    tags: [{ name: "Automático" }, { name: "Malla Milanesa" }, { name: "Cronógrafo" }],
-  };
+  const hasRealWatches = watchProducts.length > 0;
+  const featuredWatch =
+    watchProducts.find((item) => item.isFeatured) ||
+    watchProducts[0] ||
+    FALLBACK_WATCH;
 
-  const watchImageUrl = featuredWatch.images?.[0]?.url || "https://res.cloudinary.com/dnyv5z9ug/image/upload/v1791980773/mgeridb4nqw6chjuj4ch.jpg";
+  const validImages = (featuredWatch.images || []).filter(
+    (img) => typeof img?.url === "string" && img.url.trim().length > 0
+  );
+  const safeIdx = activeImageIdx < validImages.length ? activeImageIdx : 0;
+  const watchImageUrl = validImages[safeIdx]?.url || "/reloj-cronografo.jpg";
+
+  const hasDiscount =
+    typeof featuredWatch.compareAtPrice === "number" &&
+    featuredWatch.compareAtPrice > featuredWatch.price;
+
+  const cleanTags = (featuredWatch.tags || [])
+    .map((tag) => tag.name?.trim())
+    .filter((name): name is string => Boolean(name))
+    .slice(0, 3);
+
+  const specItems: Array<{ label: string; value: string }> = [
+    ...(featuredWatch.material
+      ? [{ label: "Material / Acabado", value: featuredWatch.material }]
+      : []),
+    ...(featuredWatch.gender
+      ? [{ label: "Estilo", value: featuredWatch.gender }]
+      : []),
+    ...(cleanTags.length > 0
+      ? [{ label: "Detalles", value: cleanTags.join(" · ") }]
+      : []),
+    { label: "Categoría", value: featuredWatch.category?.name || "Relojes" },
+  ].slice(0, 4);
 
   return (
     <section
       id="relojeria"
-      className={cn("watches-section text-foreground py-20 md:py-28 overflow-hidden", className)}
+      className={cn(
+        "watches-section text-foreground py-20 md:py-28 overflow-hidden",
+        className
+      )}
     >
       {/* Decorative fine architectural lines */}
       <div className="absolute inset-0 pointer-events-none opacity-[0.03] dark:opacity-[0.04]">
@@ -109,20 +148,8 @@ export function WatchesSection({ className }: WatchesSectionProps) {
 
       <div className="container relative z-10 mx-auto px-4 md:px-6">
         {/* Header - Subtle & Professional status */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 md:mb-16 gap-6 border-b border-border/50 pb-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 md:mb-14 gap-6 border-b border-border/50 pb-8">
           <div className="max-w-2xl">
-            {/*
-            <motion.div
-              initial={{ opacity: 0, x: -15 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5 }}
-              className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.25em] text-gold-600 dark:text-gold-400 mb-3"
-            >
-              <Watch className="w-4 h-4 text-gold-500" />
-              <span>Haute Horlogerie • Precisión & Estatus</span>
-            </motion.div>*/}  
-
             <motion.h2
               initial={{ opacity: 0, y: 15 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -140,8 +167,8 @@ export function WatchesSection({ className }: WatchesSectionProps) {
               transition={{ duration: 0.6, delay: 0.2 }}
               className="text-sm md:text-base text-muted-foreground font-sans mt-3 leading-relaxed"
             >
-              Piezas sobrias de alta manufactura donde la ingeniería milimétrica se encuentra con la distinción atemporal.
-              Diferenciación por calibres, acabados de malla y presencia.
+              Piezas sobrias de alta manufactura donde la precisión se encuentra
+              con la distinción atemporal.
             </motion.p>
           </div>
 
@@ -164,188 +191,182 @@ export function WatchesSection({ className }: WatchesSectionProps) {
           </motion.div>
         </div>
 
-        {/* 3 Status Dimension Selectors */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-12">
-          {/* Dimension 1: Tipo de Reloj */}
-          <button
-            type="button"
-            onClick={() => setActiveDimension("movimiento")}
-            className={cn(
-              "watch-dim-btn p-5 rounded-2xl text-left border transition-all duration-300 cursor-pointer flex flex-col justify-between",
-              activeDimension === "movimiento" && "watch-dim-btn-active"
-            )}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <Compass className="w-5 h-5 text-gold-500" />
-                <span className="text-[10px] tracking-widest uppercase font-semibold text-muted-foreground">Calibre</span>
-              </div>
-              <h4 className="text-base font-semibold text-foreground mb-1">Tipos de Movimiento</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Automáticos suizos con rotor visible, cronógrafos de precisión y cuarzo de alta fidelidad.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5 mt-4">
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Automático</span>
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Cronógrafo</span>
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Cuarzo</span>
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Deportivo</span>
-            </div>
-          </button>
-
-          {/* Dimension 2: Tipo de Malla */}
-          <button
-            type="button"
-            onClick={() => setActiveDimension("malla")}
-            className={cn(
-              "watch-dim-btn p-5 rounded-2xl text-left border transition-all duration-300 cursor-pointer flex flex-col justify-between",
-              activeDimension === "malla" && "watch-dim-btn-active"
-            )}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <Layers className="w-5 h-5 text-gold-500" />
-                <span className="text-[10px] tracking-widest uppercase font-semibold text-muted-foreground">Confort & Material</span>
-              </div>
-              <h4 className="text-base font-semibold text-foreground mb-1">Variedad de Mallas</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Mallas milanesas flexibles, acero 316L sólido, cuero italiano genuino y caucho deportivo.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5 mt-4">
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Malla Milanesa</span>
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Acero 316L</span>
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Cuero Italiano</span>
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Caucho</span>
-            </div>
-          </button>
-
-          {/* Dimension 3: Estatus y Marcas */}
-          <button
-            type="button"
-            onClick={() => setActiveDimension("estatus")}
-            className={cn(
-              "watch-dim-btn p-5 rounded-2xl text-left border transition-all duration-300 cursor-pointer flex flex-col justify-between",
-              activeDimension === "estatus" && "watch-dim-btn-active"
-            )}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <Award className="w-5 h-5 text-gold-500" />
-                <span className="text-[10px] tracking-widest uppercase font-semibold text-muted-foreground">Distinción</span>
-              </div>
-              <h4 className="text-base font-semibold text-foreground mb-1">Estatus & Curaduría</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Marcas y piezas seleccionadas para quienes valoran la discreción, el calibre y la autoridad visual.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5 mt-4">
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Zafiro Antirreflejo</span>
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Hermético 10 ATM</span>
-              <span className="product-tag-badge text-[10px] px-2 py-0.5 rounded font-medium">Garantía Oficial</span>
-            </div>
-          </button>
-        </div>
-
-        {/* Featured Watch Technical Showcase */}
-        <div className="watch-showcase-card rounded-3xl overflow-hidden p-6 md:p-10 shadow-2xl">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* Watch imagery */}
-            <div className="lg:col-span-6 relative aspect-square sm:aspect-[4/3] rounded-2xl overflow-hidden border border-border/50 group bg-card">
-              <Image
-                src={watchImageUrl}
-                alt={featuredWatch.name}
-                fill
-                className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
-                sizes="(max-width: 1024px) 100vw, 50vw"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
-
-              <div className="absolute top-4 left-4 flex gap-2">
-                <Badge className="bg-black/60 backdrop-blur-md text-white border border-white/10 text-xs">
-                  Alta Horología
-                </Badge>
-                <Badge className="bg-gold-600 text-white text-xs border-0">
-                  Precisión Certificada
-                </Badge>
-              </div>
-
-              <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-xs text-white/90 backdrop-blur-md bg-black/60 p-2.5 rounded-xl border border-white/10">
-                <span>Cristal: Zafiro sintético puro</span>
-                <span className="text-amber-300 font-medium">Bisel: Cerámica de alta densidad</span>
-              </div>
-            </div>
-
-            {/* Technical specs & actions */}
-            <div className="lg:col-span-6 space-y-6">
-              <div>
-                <p className="text-xs uppercase tracking-[0.25em] text-gold-600 dark:text-gold-400 font-semibold mb-2">
-                  Colección de Estatus
-                </p>
-                <h3 className="text-2xl md:text-3xl lg:text-4xl font-serif text-foreground font-light mb-3">
-                  {featuredWatch.name}
-                </h3>
-                <p className="text-sm md:text-base text-muted-foreground font-sans leading-relaxed">
-                  {featuredWatch.shortDescription || featuredWatch.description}
-                </p>
-              </div>
-
-              {/* Specs Table */}
-              <div className="grid grid-cols-2 gap-3 text-xs md:text-sm pt-2 pb-4 border-y border-border/60">
-                <div className="watch-spec-box p-3 rounded-xl">
-                  <span className="text-muted-foreground block text-xs">Movimiento</span>
-                  <span className="text-foreground font-medium">Cronógrafo Mecánico / Automático</span>
+        {/* Featured Watch Showcase */}
+        {loading ? (
+          <div className="watch-showcase-card rounded-3xl overflow-hidden p-6 md:p-10 shadow-2xl animate-pulse">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-6 aspect-square sm:aspect-[4/3] rounded-2xl bg-muted/60" />
+              <div className="lg:col-span-6 space-y-5">
+                <div className="h-3 w-32 rounded bg-muted/60" />
+                <div className="h-9 w-3/4 rounded bg-muted/60" />
+                <div className="h-16 w-full rounded bg-muted/50" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="h-16 rounded-xl bg-muted/50" />
+                  <div className="h-16 rounded-xl bg-muted/50" />
                 </div>
-                <div className="watch-spec-box p-3 rounded-xl">
-                  <span className="text-muted-foreground block text-xs">Malla / Pulsera</span>
-                  <span className="text-foreground font-medium">{featuredWatch.material || "Acero Noble 316L"}</span>
+                <div className="h-11 w-48 rounded-lg bg-muted/60" />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="watch-showcase-card rounded-3xl overflow-hidden p-6 md:p-10 shadow-2xl">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              {/* Watch imagery */}
+              <div className="lg:col-span-6 space-y-3">
+                <div className="relative aspect-square sm:aspect-[4/3] rounded-2xl overflow-hidden border border-border/50 group bg-card">
+                  <Image
+                    src={watchImageUrl}
+                    alt={featuredWatch.name}
+                    fill
+                    className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
+
+                  <div className="absolute top-4 left-4 flex flex-wrap gap-2">
+                    <Badge className="bg-black/75 text-white border border-white/15 text-xs">
+                      Destacado
+                    </Badge>
+                    {cleanTags[0] && (
+                      <Badge className="bg-gold-600 text-white text-xs border-0">
+                        {cleanTags[0]}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
-                <div className="watch-spec-box p-3 rounded-xl">
-                  <span className="text-muted-foreground block text-xs">Resistencia al Agua</span>
-                  <span className="text-foreground font-medium">100 Metros / 10 ATM</span>
-                </div>
-                <div className="watch-spec-box p-3 rounded-xl">
-                  <span className="text-muted-foreground block text-xs">Garantía</span>
-                  <span className="text-foreground font-medium">2 Años de Garantía Internacional</span>
-                </div>
+
+                {validImages.length > 1 && (
+                  <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+                    {validImages.slice(0, 4).map((img, idx) => (
+                      <button
+                        key={`${img.url}-${idx}`}
+                        type="button"
+                        onClick={() => setActiveImageIdx(idx)}
+                        aria-label={`Ver imagen ${idx + 1} de ${featuredWatch.name}`}
+                        className={cn(
+                          "relative w-16 h-16 rounded-xl overflow-hidden border transition-all flex-shrink-0 cursor-pointer",
+                          safeIdx === idx
+                            ? "border-gold-500 ring-1 ring-gold-500/40"
+                            : "border-border/60 opacity-70 hover:opacity-100"
+                        )}
+                      >
+                        <Image
+                          src={img.url}
+                          alt={img.alt || featuredWatch.name}
+                          fill
+                          sizes="64px"
+                          className="object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* Price & Buttons */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+              {/* Specs & actions */}
+              <div className="lg:col-span-6 space-y-6">
                 <div>
-                  <span className="text-2xl md:text-3xl font-serif font-semibold text-foreground">
-                    ${featuredWatch.price.toLocaleString("es-AR")}
-                  </span>
-                  {featuredWatch.compareAtPrice && (
-                    <span className="text-sm text-muted-foreground line-through ml-2 font-sans">
-                      ${featuredWatch.compareAtPrice.toLocaleString("es-AR")}
-                    </span>
+                  <p className="text-xs uppercase tracking-[0.25em] text-gold-600 dark:text-gold-400 font-semibold mb-2">
+                    Selección de Relojería
+                  </p>
+                  <h3 className="text-2xl md:text-3xl lg:text-4xl font-serif text-foreground font-light mb-3">
+                    {featuredWatch.name}
+                  </h3>
+                  {(featuredWatch.shortDescription ||
+                    featuredWatch.description) && (
+                    <p className="text-sm md:text-base text-muted-foreground font-sans leading-relaxed line-clamp-4">
+                      {featuredWatch.shortDescription ||
+                        featuredWatch.description}
+                    </p>
                   )}
                 </div>
 
-                <div className="flex gap-3 w-full sm:w-auto">
-                  <Link href={`/producto/${featuredWatch.slug}`} className="flex-1 sm:flex-initial">
-                    <Button className="w-full btn-gold text-white font-medium shadow-md cursor-pointer">
-                      Ver Ficha Técnica
-                    </Button>
-                  </Link>
-                  <Link href="/coleccion?categoria=relojes" className="flex-1 sm:flex-initial">
-                    <Button variant="outline" className="w-full border-border text-foreground hover:bg-muted cursor-pointer">
-                      Ver Todos los Relojes
-                    </Button>
-                  </Link>
+                {/* Real product details */}
+                {specItems.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs md:text-sm pt-2 pb-4 border-y border-border/60">
+                    {specItems.map((spec) => (
+                      <div
+                        key={spec.label}
+                        className="watch-spec-box p-3.5 rounded-xl"
+                      >
+                        <span className="text-muted-foreground block text-xs mb-0.5">
+                          {spec.label}
+                        </span>
+                        <span className="text-foreground font-medium">
+                          {spec.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Reassurance micro-row */}
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground font-sans">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-gold-500" />
+                    Asesoramiento personalizado
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Truck className="w-4 h-4 text-gold-500" />
+                    Envíos a todo el país
+                  </span>
+                </div>
+
+                {/* Price & Buttons */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+                  {hasRealWatches && featuredWatch.price > 0 && (
+                    <div>
+                      <span className="text-2xl md:text-3xl font-serif font-semibold text-foreground">
+                        ${featuredWatch.price.toLocaleString("es-AR")}
+                      </span>
+                      {hasDiscount && featuredWatch.compareAtPrice && (
+                        <span className="text-sm text-muted-foreground line-through ml-2 font-sans">
+                          ${featuredWatch.compareAtPrice.toLocaleString("es-AR")}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                    {hasRealWatches && featuredWatch.slug && (
+                      <Link
+                        href={`/producto/${featuredWatch.slug}`}
+                        className="flex-1 sm:flex-initial"
+                      >
+                        <Button className="w-full btn-gold text-white font-medium shadow-md cursor-pointer">
+                          Ver Pieza
+                        </Button>
+                      </Link>
+                    )}
+                    <Link
+                      href="/coleccion?categoria=relojes"
+                      className="flex-1 sm:flex-initial"
+                    >
+                      <Button
+                        variant={hasRealWatches ? "outline" : "default"}
+                        className={cn(
+                          "w-full cursor-pointer",
+                          hasRealWatches
+                            ? "border-border text-foreground hover:bg-muted"
+                            : "btn-gold text-white font-medium shadow-md"
+                        )}
+                      >
+                        Ver Todos los Relojes
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Carousel of Watch Products */}
         {watchProducts.length > 0 && (
           <div className="mt-16 md:mt-20 pt-8 border-t border-border/50">
             <ProductCarousel
-              title="Catálogo de Relojería "
-              subtitle="Explora nuestra selección de relojes de alta precisión. Encuentra tu estilo."
+              title="Catálogo de Relojería"
+              subtitle="Explora nuestra selección de relojes. Encuentra tu estilo."
               products={watchProducts}
               loading={loading}
               className="py-6"

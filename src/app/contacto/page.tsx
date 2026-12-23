@@ -1,7 +1,6 @@
 import { Clock3, Mail, MapPin, MessageCircleDashed, Phone, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { BRAND } from "@/lib/brand";
+import { ContactForm } from "@/features/contact/ContactForm";
 
 export const metadata = {
   title: "Contacto | MOKSHA - Joyeria Premium",
@@ -27,24 +26,24 @@ export default function ContactoPage() {
                 <div className="rounded-[1.75rem] border border-white/8 bg-black/20 p-5">
                   <Mail className="h-5 w-5 text-gold-600" />
                   <p className="mt-4 text-sm uppercase tracking-[0.25em] text-white/45">Email</p>
-                  <a href="mailto:info@mokshajoyeria.com" className="mt-3 block text-lg text-white transition hover:text-gold-400">
-                    info@mokshajoyeria.com
+                  <a href={`mailto:${BRAND.contactEmail}`} className="mt-3 block text-lg text-white transition hover:text-gold-400">
+                    {BRAND.contactEmail}
                   </a>
                 </div>
 
                 <div className="rounded-[1.75rem] border border-white/8 bg-black/20 p-5">
                   <Phone className="h-5 w-5 text-gold-600" />
                   <p className="mt-4 text-sm uppercase tracking-[0.25em] text-white/45">Telefono</p>
-                  <a href="tel:2915666668" className="mt-3 block text-lg text-white transition hover:text-gold-400">
-                    2915666668
+                  <a href={`tel:${BRAND.phone}`} className="mt-3 block text-lg text-white transition hover:text-gold-400">
+                    {BRAND.phone}
                   </a>
                 </div>
 
                 <div className="rounded-[1.75rem] border border-white/8 bg-black/20 p-5">
                   <MessageCircleDashed className="h-5 w-5 text-gold-600" />
                   <p className="mt-4 text-sm uppercase tracking-[0.25em] text-white/45">Instagram</p>
-                  <a href="https://instagram.com/moksha.joyeriaa" target="_blank" rel="noopener noreferrer" className="mt-3 block text-lg text-white transition hover:text-gold-400">
-                    @moksha.joyeriaa
+                  <a href={BRAND.instagramUrl} target="_blank" rel="noopener noreferrer" className="mt-3 block text-lg text-white transition hover:text-gold-400">
+                    {BRAND.instagramHandle}
                   </a>
                 </div>
 
@@ -96,27 +95,7 @@ export default function ContactoPage() {
                 Si estas buscando una recomendacion, una disponibilidad puntual o queres asesoramiento, te respondemos a la brevedad.
               </p>
 
-              <form className="mt-8 space-y-5">
-                <div>
-                  <label htmlFor="name" className="mb-2 block text-sm font-medium text-white/80">Nombre completo</label>
-                  <Input type="text" id="name" name="name" placeholder="Tu nombre" className="admin-input h-11" />
-                </div>
-                <div>
-                  <label htmlFor="email" className="mb-2 block text-sm font-medium text-white/80">Correo electronico</label>
-                  <Input type="email" id="email" name="email" placeholder="tu.email@ejemplo.com" className="admin-input h-11" />
-                </div>
-                <div>
-                  <label htmlFor="subject" className="mb-2 block text-sm font-medium text-white/80">Asunto</label>
-                  <Input type="text" id="subject" name="subject" placeholder="Sobre que queres hablar" className="admin-input h-11" />
-                </div>
-                <div>
-                  <label htmlFor="message" className="mb-2 block text-sm font-medium text-white/80">Tu mensaje</label>
-                  <Textarea id="message" name="message" rows={6} placeholder="Contanos en que podemos ayudarte..." className="admin-input min-h-36" />
-                </div>
-                <Button type="submit" className="h-11 w-full bg-gold-600 text-base text-white hover:bg-gold-700">
-                  Enviar mensaje
-                </Button>
-              </form>
+              <ContactForm />
             </div>
           </div>
         </section>

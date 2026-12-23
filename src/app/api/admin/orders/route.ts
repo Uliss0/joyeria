@@ -10,6 +10,7 @@ import {
 } from "@/lib/admin-date-range";
 import { prisma } from "@/lib/prisma";
 import { MODO_SALES_FILTER } from "@/lib/payments/modo-orders";
+import { PAYWAY_SALES_FILTER } from "@/lib/payments/payway-orders";
 import { getOrderEmailConfigurationStatus } from "@/lib/notifications/orders";
 import { getOrderDestination } from "@/lib/shipping/destination";
 
@@ -102,6 +103,17 @@ export async function GET(req: NextRequest) {
           contactEmail: true,
           paymentMethod: true,
           modoPayment: { select: { status: true, environment: true, installments: true, transactionId: true } },
+          paywayPayment: {
+            select: {
+              status: true,
+              environment: true,
+              cardBrand: true,
+              lastFourDigits: true,
+              installments: true,
+              paywayPaymentId: true,
+              ticket: true,
+            },
+          },
           trackingNumber: true,
           trackingSnapshot: true,
           trackingCheckedAt: true,
@@ -160,7 +172,7 @@ export async function GET(req: NextRequest) {
         _count: { _all: true },
       }),
       prisma.order.aggregate({
-        where: { AND: [where, MODO_SALES_FILTER] },
+        where: { AND: [where, MODO_SALES_FILTER, PAYWAY_SALES_FILTER] },
         _sum: { total: true },
       }),
     ]);
@@ -211,6 +223,7 @@ export async function GET(req: NextRequest) {
           ).recipientEmail,
           paymentMethod: order.paymentMethod,
           modoPayment: order.modoPayment,
+          paywayPayment: order.paywayPayment,
           trackingNumber: order.trackingNumber,
           trackingSnapshot: order.trackingSnapshot,
           trackingCheckedAt: order.trackingCheckedAt?.toISOString() ?? null,
