@@ -6,6 +6,7 @@ import { Footer } from '@/shared/components/Footer';
 import { AuthProvider } from '@/lib/auth/provider';
 import { OrganizationStructuredData } from '@/shared/components/OrganizationStructuredData';
 import { WhatsAppFloatingButton } from '@/shared/components/WhatsAppFloatingButton';
+import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import './globals.css';
 
 const lora = Lora({
@@ -105,7 +106,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem('theme')==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light');}}catch(e){}`,
+            __html: THEME_INIT_SCRIPT,
           }}
         />
       </head>

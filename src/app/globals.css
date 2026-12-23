@@ -88,6 +88,7 @@ html {
   /* ── Ambient Background Layer (Hardware-accelerated fixed lighting & shading) ── */
   html {
     background-color: #0e0f12;
+    color-scheme: dark;
   }
 
   .ambient-background {
@@ -117,6 +118,7 @@ html {
 
   .light, .theme-light {
     background-color: #f3eadc;
+    color-scheme: light;
   }
 
   .light body, .theme-light body {
@@ -397,7 +399,7 @@ html {
   }
 
   /* Dark Mode Premium Card (Default) */
-  html:not(.light) .premium-card {
+  html:not(.light):not(.theme-light) .premium-card {
     background: linear-gradient(180deg, rgba(34, 36, 40, 0.94) 0%, rgba(20, 21, 24, 0.97) 100%);
     border: 1px solid rgba(255, 255, 255, 0.08);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
@@ -696,5 +698,30 @@ html {
     color: #1e1a14;
     --cart-border: rgba(193, 150, 89, 0.18);
   }
+}
+
+/* ── Swiper Pagination & Theme (Site Gold) ─────────────────────────────────── */
+.swiper {
+  --swiper-theme-color: var(--color-gold-600);
+  --swiper-pagination-color: var(--color-gold-600);
+  --swiper-navigation-color: var(--color-gold-600);
+}
+
+.banner-swiper {
+  --swiper-theme-color: var(--color-gold-600);
+  --swiper-pagination-color: var(--color-gold-600);
+  --swiper-pagination-bullet-inactive-color: var(--color-gold-200);
+  --swiper-pagination-bullet-inactive-opacity: 0.45;
+}
+
+.banner-swiper .swiper-pagination-bullet {
+  transition: background-color 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.banner-swiper .swiper-pagination-bullet-active {
+  background: var(--color-gold-600);
+  opacity: 1;
+  box-shadow: 0 0 8px rgba(193, 150, 89, 0.55);
 }
 

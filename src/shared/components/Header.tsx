@@ -12,6 +12,16 @@ import { IconButton } from "./IconButton";
 import { Cart } from "./Cart";
 import { useCartItemCount, useCartToggleCart } from "@/shared/store/cartStore";
 import { cn } from "@/lib/utils";
+import {
+  DARK_MEDIA_QUERY,
+  LIGHT_MEDIA_QUERY,
+  THEME_STORAGE_KEY,
+  applyTheme,
+  getSavedTheme,
+  persistThemeChoice,
+  resolveTheme,
+  type Theme,
+} from "@/lib/theme";
 //import ShoppingBagg from "./ShoppingBag"; // Mantenemos el import por si se usa a futuro, aunque esté comentado abajo
 import { Badge } from "@/components/ui/badge";
 import pantheonImage from "@/assets/pantheon.jpg";
@@ -211,34 +221,61 @@ const buildImageHref = (menuName: string | null, label: string) => {
 };
 
 const Header = () => {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<Theme>("dark");
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem("theme");
-    const isLight = savedTheme === "light" || (!savedTheme && document.documentElement.classList.contains("light"));
-    if (isLight) {
-      setTheme("light");
-      document.documentElement.classList.add("light");
-      document.documentElement.classList.remove("dark");
-    } else {
-      setTheme("dark");
-      document.documentElement.classList.remove("light");
-      document.documentElement.classList.add("dark");
-    }
+    const syncTheme = () => {
+      const resolved = resolveTheme();
+      setTheme(resolved);
+      applyTheme(resolved);
+    };
+
+    syncTheme();
+
+    const handleSystemChange = () => {
+      if (getSavedTheme() === null) {
+        syncTheme();
+      }
+    };
+
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key === null || event.key === THEME_STORAGE_KEY) {
+        syncTheme();
+      }
+    };
+
+    const mediaQueries =
+      typeof window.matchMedia === "function"
+        ? [window.matchMedia(DARK_MEDIA_QUERY), window.matchMedia(LIGHT_MEDIA_QUERY)]
+        : [];
+
+    mediaQueries.forEach((mq) => {
+      if (typeof mq.addEventListener === "function") {
+        mq.addEventListener("change", handleSystemChange);
+      } else if (typeof mq.addListener === "function") {
+        mq.addListener(handleSystemChange);
+      }
+    });
+
+    window.addEventListener("storage", handleStorageChange);
+
+    return () => {
+      mediaQueries.forEach((mq) => {
+        if (typeof mq.removeEventListener === "function") {
+          mq.removeEventListener("change", handleSystemChange);
+        } else if (typeof mq.removeListener === "function") {
+          mq.removeListener(handleSystemChange);
+        }
+      });
+      window.removeEventListener("storage", handleStorageChange);
+    };
   }, []);
 
   const toggleTheme = () => {
-    if (theme === "dark") {
-      setTheme("light");
-      document.documentElement.classList.add("light");
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("theme", "light");
-    } else {
-      setTheme("dark");
-      document.documentElement.classList.remove("light");
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    }
+    const nextTheme: Theme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    applyTheme(nextTheme);
+    persistThemeChoice(nextTheme);
   };
 
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
